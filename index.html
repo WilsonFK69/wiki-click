@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki Click — la course Wikipédia</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔗</text></svg>">
+<style>
+  :root {
+    --bg: #f6f6f3; --panel: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --accent: #3366cc; --accent-dark: #254a99; --good: #1a8f4c; --bad: #c0392b;
+    --border: #dcdcd6; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 8px; padding: .6em 1.1em; background: var(--accent); color: #fff; font-weight: 600; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: #e8e8e3; color: var(--ink); }
+  button.secondary:hover { background: #dcdcd6; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { font: inherit; padding: .55em .7em; border: 1px solid var(--border); border-radius: 8px; background: #fff; width: 100%; }
+  .hidden { display: none !important; }
+
+  /* ---------- Écran d'accueil ---------- */
+  #home { max-width: 640px; margin: 6vh auto; padding: 0 16px; }
+  #home h1 { font-family: Georgia, "Linux Libertine", serif; font-size: 2.6rem; margin: 0 0 .2em; }
+  #home .tagline { color: var(--muted); margin: 0 0 1.6em; line-height: 1.5; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .rules { font-size: .92rem; line-height: 1.55; color: #333; }
+  .rules ul { padding-left: 1.2em; margin: .4em 0 0; }
+  .error { color: var(--bad); font-size: .9rem; min-height: 1.2em; margin-top: 8px; }
+  #history-list { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+  #history-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  #history-list li:last-child { border-bottom: none; }
+  #history-list .score { font-weight: 700; color: var(--good); white-space: nowrap; }
+
+  /* ---------- Écran de jeu ---------- */
+  #game { display: flex; flex-direction: column; height: 100vh; }
+  #hud { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+  #hud .goal { flex: 1; min-width: 220px; font-size: .95rem; }
+  #hud .goal b { color: var(--accent); }
+  .stat { text-align: center; min-width: 64px; }
+  .stat .v { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  #trail { padding: 6px 18px; font-size: .82rem; color: var(--muted); background: #fbfbf8; border-bottom: 1px solid var(--border); white-space: nowrap; overflow-x: auto; }
+  #trail span.cur { color: var(--ink); font-weight: 600; }
+  #main { flex: 1; display: flex; min-height: 0; }
+  #article-wrap { flex: 1; overflow-y: auto; position: relative; }
+  #article { max-width: 960px; margin: 0 auto; padding: 24px 28px 80px; font-family: Georgia, "Linux Libertine", serif; line-height: 1.6; font-size: 1.02rem; }
+  #article h1.page-title { font-size: 2rem; font-weight: normal; border-bottom: 1px solid #a2a9b1; padding-bottom: .2em; margin-top: 0; }
+  #target-panel { width: 280px; flex-shrink: 0; border-left: 1px solid var(--border); background: var(--panel); padding: 16px; overflow-y: auto; font-size: .88rem; line-height: 1.5; }
+  #target-panel h3 { margin: 0 0 8px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  #target-panel .t-title { font-family: Georgia, serif; font-size: 1.25rem; margin-bottom: 8px; }
+  #target-panel img { width: 100%; border-radius: 6px; margin-bottom: 8px; }
+  #loading { position: absolute; inset: 0; background: rgba(246,246,243,.75); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: var(--muted); z-index: 3; }
+  @media (max-width: 820px) { #target-panel { display: none; } }
+
+  /* ---------- Contenu Wikipédia (styles minimaux) ---------- */
+  #article a.game-link { color: var(--accent); text-decoration: none; }
+  #article a.game-link:hover { text-decoration: underline; }
+  #article .dead { color: inherit; }
+  #article img { max-width: 100%; height: auto; }
+  #article h2 { font-weight: normal; font-size: 1.5rem; border-bottom: 1px solid #a2a9b1; margin-top: 1.4em; }
+  #article h3 { font-size: 1.15rem; }
+  #article table { border-collapse: collapse; }
+  #article .infobox, #article .infobox_v2, #article .infobox_v3, #article table.infobox {
+    float: right; clear: right; margin: 0 0 1em 1.4em; width: 300px; max-width: 45%;
+    border: 1px solid #a2a9b1; background: #f8f9fa; font-size: .85rem; padding: 6px; font-family: system-ui, sans-serif;
+  }
+  #article .infobox td, #article .infobox th { padding: 3px 5px; vertical-align: top; }
+  #article figure, #article .thumb { margin: .5em 0 1em 1.4em; float: right; clear: right; max-width: 280px; font-size: .82rem; font-family: system-ui, sans-serif; }
+  #article figure figcaption, #article .thumbcaption { color: #444; padding-top: 4px; }
+  #article .wikitable { border: 1px solid #a2a9b1; background: #f8f9fa; margin: 1em 0; font-family: system-ui, sans-serif; font-size: .9rem; }
+  #article .wikitable td, #article .wikitable th { border: 1px solid #a2a9b1; padding: 4px 8px; }
+  #article .wikitable th { background: #eaecf0; }
+  #article .hatnote, #article .bandeau-portail, #article .homonymie { font-style: italic; font-size: .9rem; color: #555; }
+  /* Les boîtes de navigation restent visibles : le solveur utilise tous les liens de l'article */
+  #article .navbox, #article .navbox-container { font-family: system-ui, sans-serif; font-size: .82rem; border: 1px solid #a2a9b1; margin: 1em 0; width: 100%; clear: both; }
+  #article .navbox th, #article .navbox-title, #article .navbox-group { background: #eaecf0; padding: 3px 6px; }
+  #article .navbox td { padding: 3px 6px; }
+  #article .mw-references-wrap, #article .references { font-size: .85rem; }
+  #article .mw-editsection, #article sup.reference { display: none; }
+
+  /* ---------- Victoire ---------- */
+  #win { position: fixed; inset: 0; background: rgba(20,20,25,.55); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+  #win .card { max-width: 520px; width: 100%; text-align: center; }
+  #win h2 { font-family: Georgia, serif; font-size: 2rem; margin: 0 0 .3em; }
+  #win .big { display: flex; justify-content: center; gap: 32px; margin: 16px 0; }
+  #win .path { text-align: left; font-size: .9rem; background: #f6f6f3; border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-height: 220px; overflow-y: auto; }
+  #win .path ol { margin: 0; padding-left: 1.4em; }
+  #win .record { color: var(--good); font-weight: 700; }
+  #win .actions { justify-content: center; }
+  #win .optimal { text-align: left; font-size: .9rem; border: 1px dashed var(--border); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  #win .optimal b { color: var(--accent); }
+  #win .optimal ol { margin: 6px 0 0; padding-left: 1.4em; }
+  #win .muted { color: var(--muted); }
+  .muted { color: var(--muted); }
+
+  /* ---------- Multijoueur ---------- */
+  #mp-card p { margin: .3em 0 1em; font-size: .92rem; }
+  .join-row { flex: 1; min-width: 200px; }
+  .join-row input { text-transform: uppercase; letter-spacing: .15em; font-weight: 700; }
+  #lobby { max-width: 640px; margin: 5vh auto; padding: 0 16px; }
+  .lobby-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .room-code { font-size: 2.6rem; font-weight: 800; letter-spacing: .2em; color: var(--accent); line-height: 1; }
+  #lobby-link { font-size: .85rem; margin-bottom: 16px; word-break: break-all; }
+  .board { list-style: none; padding: 0; margin: 8px 0 0; }
+  .board li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid #eee; font-size: .92rem; }
+  .board li:last-child { border-bottom: none; }
+  .board li.me { font-weight: 700; }
+  .board li.off { opacity: .5; }
+  .board .st { white-space: nowrap; color: var(--muted); font-weight: normal; }
+  .board .st.ok { color: var(--good); font-weight: 700; }
+  .board .p-path { flex-basis: 100%; font-size: .78rem; color: var(--muted); font-weight: normal; }
+  #mp-panel { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  #mp-panel .board li { font-size: .85rem; padding: 5px 0; }
+  #win-ranking { text-align: left; margin: 12px 0; }
+  #countdown { position: fixed; inset: 0; background: rgba(20,20,25,.7); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; text-align: center; padding: 16px; }
+  #countdown .n { font-size: 7rem; font-weight: 800; line-height: 1; }
+  #countdown .what { font-size: 1.2rem; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<!-- ================= ACCUEIL ================= -->
+<section id="home">
+  <h1>Wiki Click</h1>
+  <p class="tagline">Rejoins la page cible en partant de la page de départ, uniquement en cliquant sur les liens bleus des articles. Le moins de clics possible gagne&nbsp;!</p>
+
+  <div class="card">
+    <div class="field">
+      <label for="lang">Langue de Wikipédia</label>
+      <select id="lang">
+        <option value="fr" selected>Français</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="de">Deutsch</option>
+        <option value="it">Italiano</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="start-input">Page de départ</label>
+      <div class="row">
+        <input id="start-input" list="start-suggest" placeholder="ex. Fromage" autocomplete="off">
+        <button class="secondary" data-random="start-input" title="Page au hasard">🎲</button>
+      </div>
+      <datalist id="start-suggest"></datalist>
+    </div>
+    <div class="field">
+      <label for="target-input">Page d'arrivée</label>
+      <div class="row">
+        <input id="target-input" list="target-suggest" placeholder="ex. Lune" autocomplete="off">
+        <button class="secondary" data-random="target-input" title="Page au hasard">🎲</button>
+      </div>
+      <datalist id="target-suggest"></datalist>
+    </div>
+    <div class="actions">
+      <button id="play-btn">Jouer</button>
+      <button id="random-both" class="secondary">Défi au hasard</button>
+    </div>
+    <div class="error" id="home-error"></div>
+  </div>
+
+  <div class="card" id="mp-card">
+    <b>Jouer à plusieurs</b>
+    <p class="muted">Crée un salon et partage son code : tout le monde part de la même page au même moment, le classement s'affiche en direct.</p>
+    <div class="field">
+      <label for="mp-name">Ton pseudo</label>
+      <input id="mp-name" maxlength="20" placeholder="ex. Camille" autocomplete="nickname">
+    </div>
+    <div class="actions">
+      <button id="mp-create">Créer un salon</button>
+      <div class="row join-row">
+        <input id="mp-code" maxlength="4" placeholder="CODE" autocomplete="off">
+        <button class="secondary" id="mp-join">Rejoindre</button>
+      </div>
+    </div>
+    <div class="error" id="mp-error"></div>
+  </div>
+
+  <div class="card rules">
+    <b>Règles</b>
+    <ul>
+      <li>Seuls les liens vers d'autres articles comptent (pas de catégories, fichiers, liens externes…).</li>
+      <li>Pas de barre de recherche, pas de bouton retour : chaque clic compte.</li>
+      <li>Tu gagnes dès que tu arrives sur la page cible. Le panneau de droite te la décrit pour t'aider à t'orienter.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="history-card">
+    <b>Tes meilleurs scores</b>
+    <ul id="history-list"></ul>
+  </div>
+</section>
+
+<!-- ================= SALON MULTIJOUEUR ================= -->
+<section id="lobby" class="hidden">
+  <div class="lobby-head">
+    <div>
+      <div class="muted">Salon</div>
+      <div class="room-code" id="lobby-code"></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="lobby-copy">Copier le lien d'invitation</button>
+      <button class="secondary" id="lobby-leave">Quitter</button>
+    </div>
+  </div>
+  <div class="muted" id="lobby-link"></div>
+
+  <div class="card">
+    <b id="lobby-title"></b>
+    <ol class="board" id="lobby-board"></ol>
+  </div>
+
+  <div class="card hidden" id="lobby-host">
+    <b>Tu es l'hôte : choisis le défi</b>
+    <div class="field" style="margin-top:12px">
+      <label for="mp-lang">Langue de Wikipédia</label>
+      <select id="mp-lang">
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="de">Deutsch</option>
+        <option value="it">Italiano</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="mp-start">Page de départ</label>
+      <div class="row">
+        <input id="mp-start" list="mp-start-suggest" placeholder="ex. Fromage" autocomplete="off">
+        <button class="secondary" data-random="mp-start" title="Page au hasard">🎲</button>
+      </div>
+      <datalist id="mp-start-suggest"></datalist>
+    </div>
+    <div class="field">
+      <label for="mp-target">Page d'arrivée</label>
+      <div class="row">
+        <input id="mp-target" list="mp-target-suggest" placeholder="ex. Lune" autocomplete="off">
+        <button class="secondary" data-random="mp-target" title="Page au hasard">🎲</button>
+      </div>
+      <datalist id="mp-target-suggest"></datalist>
+    </div>
+    <div class="actions">
+      <button id="mp-launch">Lancer la manche</button>
+      <button class="secondary" id="mp-random-both">Défi au hasard</button>
+    </div>
+    <div class="error" id="lobby-error"></div>
+  </div>
+
+  <div class="card hidden muted" id="lobby-wait">⏳ En attente que l'hôte lance la prochaine manche…</div>
+
+  <div class="card hidden" id="lobby-playing">
+    <div>🏃 Une manche est en cours. Tu pourras jouer à la prochaine.</div>
+    <div class="actions" style="margin-top:10px"><button class="secondary hidden" id="mp-end">Terminer la manche maintenant</button></div>
+  </div>
+</section>
+
+<!-- ================= JEU ================= -->
+<section id="game" class="hidden">
+  <div id="hud">
+    <div class="goal">De <b id="hud-start"></b> vers <b id="hud-target"></b></div>
+    <div class="stat"><div class="v" id="hud-clicks">0</div><div class="l">clics</div></div>
+    <div class="stat"><div class="v" id="hud-time">0:00</div><div class="l">temps</div></div>
+    <button class="secondary" id="quit-btn">Abandonner</button>
+  </div>
+  <div id="trail"></div>
+  <div id="main">
+    <div id="article-wrap">
+      <div id="loading" class="hidden">Chargement…</div>
+      <article id="article"></article>
+    </div>
+    <aside id="target-panel">
+      <div id="mp-panel" class="hidden">
+        <h3>Joueurs</h3>
+        <ol class="board" id="mp-board"></ol>
+      </div>
+      <h3>Ta cible</h3>
+      <div id="target-info"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= VICTOIRE ================= -->
+<div id="win" class="hidden">
+  <div class="card">
+    <h2>🎉 Arrivé !</h2>
+    <div id="win-sub"></div>
+    <div class="big">
+      <div class="stat"><div class="v" id="win-clicks"></div><div class="l">clics</div></div>
+      <div class="stat"><div class="v" id="win-time"></div><div class="l">temps</div></div>
+    </div>
+    <div id="win-record"></div>
+    <div class="path"><b>Ton chemin</b><ol id="win-path"></ol></div>
+    <div id="win-ranking" class="hidden"><b>Classement</b><ol class="board" id="win-board"></ol></div>
+    <div class="optimal" id="win-optimal"></div>
+    <div class="actions">
+      <button id="replay-btn" class="secondary solo-only">Rejouer ce défi</button>
+      <button id="share-btn" class="secondary solo-only">Copier le lien du défi</button>
+      <button id="new-btn" class="solo-only">Nouveau défi</button>
+      <button id="back-lobby-btn" class="hidden">Retour au salon</button>
+    </div>
+  </div>
+</div>
+
+<div id="countdown" class="hidden">
+  <div>Départ dans</div>
+  <div class="n" id="countdown-n">3</div>
+  <div class="what" id="countdown-what"></div>
+</div>
+
+<script>
+(() => {
+  // ---------------------------------------------------------------- état
+  const $ = (id) => document.getElementById(id);
+  let lang = 'fr';
+  const game = { start: null, target: null, current: null, path: [], clicks: 0, t0: 0, timer: null, busy: false, over: false };
+
+  // Préfixes d'espaces de noms à exclure (non-articles), toutes langues proposées
+  const NAMESPACES = new Set([
+    'fichier','file','image','catégorie','category','aide','help','wikipédia','wikipedia','portail','portal',
+    'modèle','template','spécial','special','discussion','talk','utilisateur','user','projet','module','mediawiki',
+    'référence','brouillon','draft','timedtext','sujet','topic','archivo','categoría','plantilla','ayuda','anexo',
+    'datei','kategorie','vorlage','hilfe','spezial','benutzer','categoria','aiuto','speciale','utente','progetto'
+  ]);
+
+  // ---------------------------------------------------------------- API Wikipédia
+  async function api(params) {
+    const url = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+    for (const [k, v] of Object.entries({ ...params, format: 'json', formatversion: 2, origin: '*' })) url.searchParams.set(k, v);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Erreur réseau (' + res.status + ')');
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.info || 'Erreur Wikipédia');
+    return data;
+  }
+
+  // Renvoie le titre canonique (redirections suivies) ou null si la page n'existe pas
+  async function resolveTitle(title) {
+    const d = await api({ action: 'query', titles: title, redirects: 1, prop: 'pageprops', ppprop: 'disambiguation' });
+    const p = d.query.pages[0];
+    if (!p || p.missing || p.invalid || p.ns !== 0) return null;
+    return p.title;
+  }
+
+  // Pages au hasard, en évitant les pages d'homonymie et les articles trop courts
+  async function randomTitles(n) {
+    const out = [];
+    for (let tries = 0; out.length < n && tries < 5; tries++) {
+      const d = await api({
+        action: 'query', generator: 'random', grnnamespace: 0, grnlimit: 20,
+        prop: 'info|pageprops', ppprop: 'disambiguation'
+      });
+      const good = d.query.pages
+        .filter(p => !(p.pageprops && 'disambiguation' in p.pageprops) && p.length > 6000)
+        .map(p => p.title);
+      for (const t of good) if (out.length < n && !out.includes(t)) out.push(t);
+    }
+    return out;
+  }
+
+  async function suggest(query, datalist) {
+    if (query.length < 2) return;
+    try {
+      const d = await api({ action: 'opensearch', search: query, limit: 8, namespace: 0 });
+      datalist.innerHTML = d[1].map(t => `<option value="${escapeHtml(t)}">`).join('');
+    } catch { /* ignoré */ }
+  }
+
+  async function loadTargetInfo(title) {
+    const box = $('target-info');
+    box.innerHTML = `<div class="t-title">${escapeHtml(title)}</div>`;
+    try {
+      const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+      const s = await res.json();
+      box.innerHTML =
+        (s.thumbnail ? `<img src="${s.thumbnail.source}" alt="">` : '') +
+        `<div class="t-title">${escapeHtml(title)}</div>` +
+        (s.description ? `<div style="color:var(--muted);margin-bottom:6px">${escapeHtml(s.description)}</div>` : '') +
+        `<div>${escapeHtml(s.extract || '')}</div>`;
+    } catch { /* l'aperçu est facultatif */ }
+  }
+
+  // ---------------------------------------------------------------- chemin le plus court
+  // Recherche en largeur bidirectionnelle : on avance depuis le départ (liens sortants)
+  // et on recule depuis la cible (pages qui pointent vers elle), en développant à chaque
+  // fois le côté le plus petit, jusqu'à ce que les deux recherches se rencontrent.
+  async function shortestPath(start, target, { isCancelled = () => false, onProgress, banned = new Set() } = {}) {
+    const MAX_REQUESTS = 600, CONCURRENCY = 4;
+    let requests = 0, limited = false, meet = null;
+    const fwd = new Map([[start, { parent: null }]]);                    // titre -> page d'où on l'a atteint
+    const bwd = new Map([[target, { self: target, next: null }]]);       // titre -> page suivante vers la cible
+    let fFrontier = [start], bFrontier = [target];
+    const stop = () => meet || limited || isCancelled();
+    const isBanned = (a, b) => banned.has(a + '\n' + b);   // liens « fantômes » déjà écartés
+
+    const chunks = (arr, n = 50) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+    async function queryAll(params, handle) {
+      let cont = {};
+      while (!stop()) {
+        if (requests >= MAX_REQUESTS) { limited = true; return; }
+        requests++;
+        const d = await api({ action: 'query', ...params, ...cont });
+        handle(d.query || {});
+        onProgress && onProgress(requests, fwd.size + bwd.size);
+        if (!d.continue) return;
+        cont = d.continue;
+      }
+    }
+    async function pool(items, fn) {
+      let i = 0;
+      await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+        while (i < items.length && !stop()) await fn(items[i++]);
+      }));
+    }
+
+    async function expandForward() {
+      const next = [];
+      await pool(chunks(fFrontier), batch => queryAll(
+        { prop: 'links', titles: batch.join('|'), plnamespace: 0, pllimit: 'max', redirects: 1 },
+        (q) => {
+          // une redirection R -> X : X est atteint depuis le même parent que R
+          for (const r of q.redirects || []) {
+            const e = fwd.get(r.from);
+            if (e && !fwd.has(r.to) && !isBanned(e.parent, r.to)) { fwd.set(r.to, { parent: e.parent }); if (bwd.has(r.to) && !meet) meet = r.to; }
+          }
+          for (const p of q.pages || []) {
+            if (!fwd.has(p.title)) continue;
+            for (const l of p.links || []) {
+              if (fwd.has(l.title) || isBanned(p.title, l.title)) continue;
+              fwd.set(l.title, { parent: p.title });
+              next.push(l.title);
+              if (bwd.has(l.title) && !meet) meet = l.title;
+            }
+          }
+        }));
+      fFrontier = next;
+    }
+
+    async function expandBackward() {
+      const next = [], redirects = [];
+      const handle = (q) => {
+        for (const p of q.pages || []) {
+          const pe = bwd.get(p.title);
+          if (!pe) continue;
+          for (const l of p.linkshere || []) {
+            if (bwd.has(l.title)) continue;
+            if (!l.redirect && isBanned(l.title, pe.self)) continue;
+            if (l.redirect) {            // une redirection vers la page = la même page
+              bwd.set(l.title, { self: pe.self, next: pe.next });
+              redirects.push(l.title);
+            } else {
+              bwd.set(l.title, { self: l.title, next: pe.self });
+              next.push(l.title);
+            }
+            if (fwd.has(l.title) && !meet) meet = l.title;
+          }
+        }
+      };
+      const run = (list) => pool(chunks(list), batch => queryAll(
+        { prop: 'linkshere', titles: batch.join('|'), lhnamespace: 0, lhprop: 'title|redirect', lhlimit: 'max' }, handle));
+      await run(bFrontier);
+      if (redirects.length) await run(redirects.slice());
+      bFrontier = next;
+    }
+
+    // Les redirections vers la cible comptent comme la cible elle-même
+    await queryAll({ prop: 'redirects', titles: target, rdnamespace: 0, rdlimit: 'max' }, (q) => {
+      for (const p of q.pages || []) for (const r of p.redirects || [])
+        if (!bwd.has(r.title)) bwd.set(r.title, { self: target, next: null });
+    });
+    if (bwd.has(start)) meet = start;
+
+    while (!stop() && fFrontier.length && bFrontier.length) {
+      if (fFrontier.length <= bFrontier.length) await expandForward(); else await expandBackward();
+    }
+    if (!meet) return { path: null, limited, requests };
+
+    // Reconstruction : départ ... parent(meet) + meet ... cible
+    const path = [];
+    for (let p = fwd.get(meet).parent; p !== null; p = fwd.get(p).parent) path.unshift(p);
+    const b = bwd.get(meet);
+    path.push(b.self);
+    for (let n = b.next; n !== null; n = bwd.get(n).next) path.push(n);
+    return { path, limited: false, requests };
+  }
+
+  // Liens réellement cliquables dans le HTML d'un article (mêmes règles que pendant la partie)
+  function clickableTitles(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const out = new Set();
+    doc.querySelectorAll('a').forEach(a => {
+      const t = !a.classList.contains('new') && titleFromHref(a.getAttribute('href') || '');
+      if (t) out.add(t);
+    });
+    return out;
+  }
+
+  // L'index des liens de Wikipédia contient des liens invisibles (ajoutés par des modèles).
+  // On vérifie donc chaque étape du chemin trouvé sur le vrai article ; si une étape
+  // n'est pas cliquable, on l'interdit et on relance la recherche.
+  async function playableShortestPath(start, target, { isCancelled = () => false, onProgress } = {}) {
+    const banned = new Set();
+    let total = 0, res;
+    for (let attempt = 0; attempt < 8 && !isCancelled(); attempt++) {
+      res = await shortestPath(start, target, {
+        isCancelled, banned, onProgress: (n) => onProgress && onProgress(total + n)
+      });
+      total += res.requests;
+      if (!res.path) return res;
+      const p = res.path;
+      const checks = await Promise.all(p.slice(0, -1).map(async (from, i) => {
+        const to = p[i + 1];
+        const [parsed, redir] = await Promise.all([
+          api({ action: 'parse', page: from, prop: 'text', redirects: 1, disableeditsection: 1, disablelimitreport: 1 }),
+          api({ action: 'query', prop: 'redirects', titles: to, rdnamespace: 0, rdlimit: 'max' })
+        ]);
+        const links = clickableTitles(parsed.parse.text);
+        const aliases = [to, ...((redir.query.pages[0] || {}).redirects || []).map(r => r.title)];
+        return aliases.some(t => links.has(t));
+      }));
+      const bad = checks.indexOf(false);
+      if (bad === -1) return res;
+      banned.add(p[bad] + '\n' + p[bad + 1]);
+    }
+    return { path: null, limited: true };
+  }
+
+  // ---------------------------------------------------------------- utilitaires
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = (t) => t.replace(/_/g, ' ').trim().toLowerCase();
+  const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const show = (id) => {
+    for (const s of ['home', 'lobby', 'game']) $(s).classList.toggle('hidden', s !== id);
+  };
+
+  function titleFromHref(href) {
+    if (!href || !href.startsWith('/wiki/')) return null;
+    let t = href.slice(6).split('#')[0];
+    try { t = decodeURIComponent(t); } catch { return null; }
+    t = t.replace(/_/g, ' ');
+    const colon = t.indexOf(':');
+    if (colon > 0 && NAMESPACES.has(t.slice(0, colon).trim().toLowerCase())) return null;
+    return t || null;
+  }
+
+  // ---------------------------------------------------------------- rendu d'un article
+  function renderArticle(title, html) {
+    const art = $('article');
+    art.innerHTML = `<h1 class="page-title">${escapeHtml(title)}</h1>` + html;
+
+    // Images en https (les URLs Wikipédia sont relatives au protocole)
+    art.querySelectorAll('img').forEach(img => {
+      const src = img.getAttribute('src');
+      if (src && src.startsWith('//')) img.src = 'https:' + src;
+      const ss = img.getAttribute('srcset');
+      if (ss) img.setAttribute('srcset', ss.replace(/(^|\s)\/\//g, '$1https://'));
+    });
+
+    // Liens : seuls les liens vers des articles restent cliquables
+    art.querySelectorAll('a').forEach(a => {
+      const href = a.getAttribute('href') || '';
+      if (href.startsWith('#')) return; // ancre interne à la page : on la garde
+      const t = (!a.classList.contains('new')) && titleFromHref(href);
+      if (t) {
+        a.classList.add('game-link');
+        a.dataset.title = t;
+        a.removeAttribute('title');
+        a.setAttribute('href', '#');
+      } else {
+        const span = document.createElement('span');
+        span.className = 'dead';
+        span.append(...a.childNodes);
+        a.replaceWith(span);
+      }
+    });
+    $('article-wrap').scrollTop = 0;
+  }
+
+  async function goTo(title, countsAsClick) {
+    if (game.busy || game.over) return;
+    game.busy = true;
+    $('loading').classList.remove('hidden');
+    try {
+      const d = await api({
+        action: 'parse', page: title, prop: 'text', redirects: 1,
+        disableeditsection: 1, disabletoc: 1, disablelimitreport: 1
+      });
+      const real = d.parse.title;
+      if (countsAsClick) game.clicks++;
+      game.current = real;
+      game.path.push(real);
+      renderArticle(real, d.parse.text);
+      updateHud();
+      if (norm(real) === norm(game.target)) win();
+      else if (countsAsClick) mpProgress();
+    } catch (e) {
+      alert('Impossible de charger « ' + title + ' » : ' + e.message);
+    } finally {
+      game.busy = false;
+      $('loading').classList.add('hidden');
+    }
+  }
+
+  // ---------------------------------------------------------------- partie
+  function updateHud() {
+    $('hud-clicks').textContent = game.clicks;
+    $('trail').innerHTML = game.path
+      .map((t, i) => i === game.path.length - 1 ? `<span class="cur">${escapeHtml(t)}</span>` : escapeHtml(t))
+      .join(' → ');
+    $('trail').scrollLeft = $('trail').scrollWidth;
+  }
+
+  async function startGame(start, target, opts = {}) {
+    Object.assign(game, { start, target, current: null, path: [], clicks: 0, over: false, busy: false });
+    // Le calcul du chemin optimal tourne en arrière-plan pendant la partie
+    const id = game.id = (game.id || 0) + 1;
+    game.solution = null; game.solverProgress = 0;
+    playableShortestPath(start, target, {
+      isCancelled: () => game.id !== id,
+      onProgress: (n) => { if (game.id === id) { game.solverProgress = n; if (game.over) renderOptimal(); } }
+    })
+      .then(res => { if (game.id === id) { game.solution = res; renderOptimal(); } })
+      .catch(e => { if (game.id === id) { game.solution = { path: null, error: e.message }; renderOptimal(); } });
+    $('hud-start').textContent = start;
+    $('hud-target').textContent = target;
+    $('hud-time').textContent = '0:00';
+    $('win').classList.add('hidden');
+    $('article').innerHTML = '';
+    show('game');
+    $('mp-panel').classList.toggle('hidden', !mp.inGame);
+    if (!mp.inGame) history.replaceState(null, '', `?lang=${lang}&from=${encodeURIComponent(start)}&to=${encodeURIComponent(target)}`);
+    loadTargetInfo(target);
+    await goTo(start, false);
+    clearInterval(game.timer);
+    game.t0 = opts.t0 || Date.now();   // en multijoueur : l'heure de départ commune
+    game.timer = setInterval(() => { $('hud-time').textContent = fmtTime(Date.now() - game.t0); }, 250);
+  }
+
+  function win() {
+    game.over = true;
+    clearInterval(game.timer);
+    const elapsed = Date.now() - game.t0;
+    const key = `${lang}|${game.start}|${game.target}`;
+    const scores = JSON.parse(localStorage.getItem('wikiclick-scores') || '{}');
+    const prev = scores[key];
+    const isRecord = !prev || game.clicks < prev.clicks || (game.clicks === prev.clicks && elapsed < prev.time);
+    if (isRecord) {
+      scores[key] = { lang, start: game.start, target: game.target, clicks: game.clicks, time: elapsed, date: Date.now() };
+      localStorage.setItem('wikiclick-scores', JSON.stringify(scores));
+    }
+    $('win-sub').textContent = `${game.start} → ${game.target}`;
+    $('win-clicks').textContent = game.clicks;
+    $('win-time').textContent = fmtTime(elapsed);
+    $('win-record').innerHTML = isRecord
+      ? `<span class="record">${prev ? `Nouveau record ! (avant : ${prev.clicks} clics)` : 'Premier score enregistré pour ce défi !'}</span>`
+      : `Ton record : ${prev.clicks} clics en ${fmtTime(prev.time)}`;
+    $('win-path').innerHTML = game.path.map(t => `<li>${escapeHtml(t)}</li>`).join('');
+    renderOptimal();
+    document.querySelectorAll('#win .solo-only').forEach(b => b.classList.toggle('hidden', mp.inGame));
+    $('back-lobby-btn').classList.toggle('hidden', !mp.inGame);
+    $('win-ranking').classList.toggle('hidden', !mp.inGame);
+    if (mp.inGame) { mpProgress({ finished: true }); renderMp(); }
+    $('win').classList.remove('hidden');
+  }
+
+  function renderOptimal() {
+    if (!game.over) return;
+    const box = $('win-optimal');
+    const sol = game.solution;
+    if (!sol) {
+      box.innerHTML = `<span class="muted">⏳ Calcul du chemin le plus court… (${game.solverProgress} requêtes)</span>`;
+      return;
+    }
+    if (!sol.path) {
+      box.innerHTML = `<span class="muted">${sol.error
+        ? 'Le calcul du chemin le plus court a échoué : ' + escapeHtml(sol.error)
+        : 'Chemin le plus court introuvable : la recherche était trop grande pour être terminée.'}</span>`;
+      return;
+    }
+    const best = sol.path.length - 1;
+    const diff = game.clicks - best;
+    const verdict = diff <= 0
+      ? '<span class="record">🏆 Parfait, tu as trouvé un chemin optimal !</span>'
+      : `Tu as fait <b>${diff}</b> clic${diff > 1 ? 's' : ''} de plus que l'optimum.`;
+    box.innerHTML = `<div>Chemin le plus court : <b>${best} clic${best > 1 ? 's' : ''}</b></div>` +
+      `<div>${verdict}</div>` +
+      `<ol>${sol.path.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ol>`;
+  }
+
+  function quitToHome() {
+    clearInterval(game.timer);
+    game.over = true;
+    $('win').classList.add('hidden');
+    history.replaceState(null, '', location.pathname);
+    renderHistory();
+    show('home');
+  }
+
+  function renderHistory() {
+    const scores = Object.values(JSON.parse(localStorage.getItem('wikiclick-scores') || '{}'))
+      .sort((a, b) => b.date - a.date).slice(0, 10);
+    $('history-card').classList.toggle('hidden', scores.length === 0);
+    $('history-list').innerHTML = scores.map(s =>
+      `<li><span>${escapeHtml(s.start)} → ${escapeHtml(s.target)} <small style="color:var(--muted)">(${s.lang})</small></span>` +
+      `<span class="score">${s.clicks} clics · ${fmtTime(s.time)}</span></li>`).join('');
+  }
+
+  // ---------------------------------------------------------------- événements
+  $('article').addEventListener('click', (e) => {
+    const a = e.target.closest('a.game-link');
+    if (!a) return;
+    e.preventDefault();
+    goTo(a.dataset.title, true);
+  });
+
+  let suggestTimer;
+  for (const id of ['start-input', 'target-input', 'mp-start', 'mp-target']) {
+    $(id).addEventListener('input', (e) => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => suggest(e.target.value, $($(id).getAttribute('list'))), 200);
+    });
+  }
+
+  $('lang').addEventListener('change', (e) => { lang = e.target.value; });
+
+  document.querySelectorAll('[data-random]').forEach(btn => btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try { $(btn.dataset.random).value = (await randomTitles(1))[0] || ''; }
+    catch (e) { $(mp.code ? 'lobby-error' : 'home-error').textContent = e.message; }
+    btn.disabled = false;
+  }));
+
+  $('random-both').addEventListener('click', async () => {
+    const btn = $('random-both');
+    btn.disabled = true; $('home-error').textContent = '';
+    try {
+      const [a, b] = await randomTitles(2);
+      $('start-input').value = a; $('target-input').value = b;
+    } catch (e) { $('home-error').textContent = e.message; }
+    btn.disabled = false;
+  });
+
+  $('play-btn').addEventListener('click', async () => {
+    const err = $('home-error');
+    err.textContent = '';
+    const s = $('start-input').value.trim(), t = $('target-input').value.trim();
+    if (!s || !t) { err.textContent = 'Choisis une page de départ et une page d\'arrivée.'; return; }
+    $('play-btn').disabled = true;
+    try {
+      const [start, target] = await Promise.all([resolveTitle(s), resolveTitle(t)]);
+      if (!start) err.textContent = `La page « ${s} » n'existe pas.`;
+      else if (!target) err.textContent = `La page « ${t} » n'existe pas.`;
+      else if (norm(start) === norm(target)) err.textContent = 'Le départ et l\'arrivée sont la même page !';
+      else await startGame(start, target);
+    } catch (e) { err.textContent = e.message; }
+    $('play-btn').disabled = false;
+  });
+
+  $('quit-btn').addEventListener('click', () => {
+    if (mp.inGame) {
+      if (game.over || confirm('Abandonner cette manche ?')) { if (!game.over) mpProgress({ gaveUp: true }); backToLobby(); }
+      return;
+    }
+    if (game.over || confirm('Abandonner cette partie ?')) quitToHome();
+  });
+  $('new-btn').addEventListener('click', quitToHome);
+  $('replay-btn').addEventListener('click', () => startGame(game.start, game.target));
+  $('share-btn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); $('share-btn').textContent = 'Lien copié ✓'; }
+    catch { prompt('Copie ce lien :', location.href); }
+    setTimeout(() => { $('share-btn').textContent = 'Copier le lien du défi'; }, 2000);
+  });
+
+  // ---------------------------------------------------------------- multijoueur
+  // Le serveur (server.py) garde l'état des salons ; chaque joueur l'interroge toutes les secondes.
+  const mp = { code: null, playerId: null, room: null, offset: 0, pollTimer: null, polling: false, playedRound: 0, inGame: false };
+  const SERVER_MISSING = 'Le multijoueur a besoin du serveur du jeu : lance « python3 server.py » dans le dossier du jeu.';
+
+  async function mpFetch(path, body) {
+    let res;
+    try {
+      res = await fetch(path, body === undefined ? { cache: 'no-store' }
+        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch { throw new Error('Serveur injoignable.'); }
+    if (!(res.headers.get('content-type') || '').includes('application/json')) throw new Error(SERVER_MISSING);
+    const d = await res.json();
+    if (!res.ok || d.error) { const e = new Error(d.error || 'Erreur serveur'); e.status = res.status; throw e; }
+    return d;
+  }
+
+  function mpProgress(extra = {}) {
+    if (!mp.inGame) return;
+    mpFetch('/api/progress', {
+      code: mp.code, playerId: mp.playerId, round: mp.playedRound,
+      clicks: game.clicks, current: game.current, path: game.path, ...extra
+    }).then(applyRoom).catch(() => {});
+  }
+
+  function enterRoom(state) {
+    mp.code = state.code; mp.playerId = state.you; mp.playedRound = 0;
+    sessionStorage.setItem('wikiclick-room', JSON.stringify({ code: mp.code, playerId: mp.playerId }));
+    history.replaceState(null, '', `?room=${mp.code}`);
+    $('mp-lang').value = state.lang;
+    applyRoom(state);
+    show('lobby');
+    clearInterval(mp.pollTimer);
+    mp.pollTimer = setInterval(poll, 1000);
+  }
+
+  async function poll() {
+    if (mp.polling || !mp.code) return;
+    mp.polling = true;
+    try { applyRoom(await mpFetch(`/api/room?code=${mp.code}&playerId=${mp.playerId}`)); }
+    catch (e) { if (e.status === 404 || e.status === 403) leaveRoom('Le salon n\'existe plus.'); }
+    finally { mp.polling = false; }
+  }
+
+  function leaveRoom(message) {
+    if (mp.code) mpFetch('/api/leave', { code: mp.code, playerId: mp.playerId }).catch(() => {});
+    clearInterval(mp.pollTimer);
+    Object.assign(mp, { code: null, playerId: null, room: null, inGame: false, playedRound: 0 });
+    sessionStorage.removeItem('wikiclick-room');
+    $('countdown').classList.add('hidden');
+    quitToHome();
+    $('mp-error').textContent = message || '';
+  }
+
+  function backToLobby() {
+    clearInterval(game.timer);
+    game.over = true;
+    mp.inGame = false;
+    $('win').classList.add('hidden');
+    show('lobby');
+    renderMp();
+  }
+
+  function applyRoom(r) {
+    if (!mp.code || r.code !== mp.code) return;
+    mp.room = r;
+    mp.offset = r.serverNow - Date.now();
+    const me = r.players.find(p => p.id === r.you);
+    if (!me) return leaveRoom('Tu as été retiré du salon.');
+    // Nouvelle manche lancée par l'hôte
+    if (r.status === 'playing' && me.inRound && !me.finished && !me.gaveUp && r.round > mp.playedRound) {
+      mp.playedRound = r.round;
+      beginRound(r);
+    }
+    // L'hôte a terminé la manche pendant qu'on jouait encore
+    if (mp.inGame && r.status !== 'playing' && !game.over) backToLobby();
+    renderMp();
+  }
+
+  function beginRound(r) {
+    lang = r.lang;
+    $('win').classList.add('hidden');
+    $('countdown-what').textContent = `${r.start} → ${r.target}`;
+    $('countdown').classList.remove('hidden');
+    const startLocal = r.startsAt - mp.offset;
+    const tick = () => {
+      const left = startLocal - Date.now();
+      if (left > 0) { $('countdown-n').textContent = Math.ceil(left / 1000); setTimeout(tick, 100); return; }
+      $('countdown').classList.add('hidden');
+      if (!mp.code || mp.room.round !== r.round) return;
+      mp.inGame = true;
+      startGame(r.start, r.target, { t0: startLocal });
+    };
+    tick();
+  }
+
+  const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}.`;
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+  function rankPlayers(r) {
+    const k = (p) => !p.inRound ? [4, 0, 0] : p.finished ? [0, p.clicks, p.finishTime] : p.gaveUp ? [2, 0, 0] : [1, -p.clicks, 0];
+    return [...r.players].sort((a, b) => {
+      const ka = k(a), kb = k(b);
+      return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
+    });
+  }
+
+  function boardHtml(r, { paths = false } = {}) {
+    const lobbyView = r.status === 'lobby';
+    const list = lobbyView ? r.players : rankPlayers(r);
+    let rank = 0;
+    return list.map(p => {
+      let st = '', ok = false, prefix = '';
+      if (lobbyView) st = p.wins ? `🏆 ${p.wins}` : '';
+      else if (!p.inRound) st = 'spectateur';
+      else if (p.finished) { prefix = medal(rank++) + ' '; ok = true; st = `${plural(p.clicks, 'clic')} · ${fmtTime(p.finishTime)}`; }
+      else if (p.gaveUp) st = '🏳️ abandon';
+      else st = r.status === 'playing' ? `🏃 ${plural(p.clicks, 'clic')}…` : `pas arrivé (${plural(p.clicks, 'clic')})`;
+      const path = paths && p.path && p.path.length > 1 ? `<div class="p-path">${p.path.map(escapeHtml).join(' → ')}</div>` : '';
+      return `<li class="${p.id === r.you ? 'me' : ''} ${p.online ? '' : 'off'}">` +
+        `<span>${prefix}${escapeHtml(p.name)}${p.host ? ' 👑' : ''}${p.id === r.you ? ' <small>(toi)</small>' : ''}${p.online ? '' : ' <small>hors ligne</small>'}</span>` +
+        `<span class="st ${ok ? 'ok' : ''}">${st}</span>${path}</li>`;
+    }).join('');
+  }
+
+  function renderMp() {
+    const r = mp.room;
+    if (!r) return;
+    const me = r.players.find(p => p.id === r.you) || {};
+    const isHost = me.host;
+    // Salon
+    $('lobby-code').textContent = r.code;
+    $('lobby-link').textContent = r.invite || `${location.origin}${location.pathname}?room=${r.code}`;
+    $('lobby-title').textContent =
+      r.status === 'lobby' ? `Joueurs (${r.players.length})` :
+      r.status === 'playing' ? `Manche ${r.round} en cours : ${r.start} → ${r.target}` :
+      `Résultats de la manche ${r.round} : ${r.start} → ${r.target}`;
+    $('lobby-board').innerHTML = boardHtml(r, { paths: r.status === 'results' });
+    $('lobby-host').classList.toggle('hidden', !isHost || r.status === 'playing');
+    $('mp-launch').textContent = r.round ? 'Lancer une nouvelle manche' : 'Lancer la manche';
+    $('lobby-wait').classList.toggle('hidden', isHost || r.status === 'playing');
+    $('lobby-playing').classList.toggle('hidden', r.status !== 'playing');
+    $('lobby-playing').firstElementChild.textContent = me.inRound
+      ? '🏁 Tu as terminé cette manche. On attend les autres joueurs…'
+      : '🏃 Une manche est en cours. Tu pourras jouer à la prochaine.';
+    $('mp-end').classList.toggle('hidden', !isHost);
+    // Pendant la partie et sur l'écran d'arrivée
+    $('mp-board').innerHTML = boardHtml(r);
+    $('win-board').innerHTML = boardHtml(r, { paths: r.status === 'results' });
+  }
+
+  $('mp-name').value = localStorage.getItem('wikiclick-name') || '';
+  const mpName = () => {
+    const n = $('mp-name').value.trim();
+    if (!n) { $('mp-error').textContent = 'Choisis d\'abord un pseudo.'; $('mp-name').focus(); return null; }
+    localStorage.setItem('wikiclick-name', n);
+    return n;
+  };
+
+  $('mp-create').addEventListener('click', async () => {
+    $('mp-error').textContent = '';
+    const name = mpName(); if (!name) return;
+    try { enterRoom(await mpFetch('/api/create', { name, lang: $('lang').value })); }
+    catch (e) { $('mp-error').textContent = e.message; }
+  });
+
+  $('mp-join').addEventListener('click', async () => {
+    $('mp-error').textContent = '';
+    const name = mpName(); if (!name) return;
+    const code = $('mp-code').value.trim().toUpperCase();
+    if (code.length !== 4) { $('mp-error').textContent = 'Le code du salon fait 4 lettres.'; return; }
+    try { enterRoom(await mpFetch('/api/join', { name, code })); }
+    catch (e) { $('mp-error').textContent = e.message; }
+  });
+  $('mp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('mp-join').click(); });
+
+  $('mp-lang').addEventListener('change', (e) => { lang = e.target.value; });
+
+  $('mp-random-both').addEventListener('click', async () => {
+    const btn = $('mp-random-both');
+    btn.disabled = true; $('lobby-error').textContent = '';
+    lang = $('mp-lang').value;
+    try { const [a, b] = await randomTitles(2); $('mp-start').value = a; $('mp-target').value = b; }
+    catch (e) { $('lobby-error').textContent = e.message; }
+    btn.disabled = false;
+  });
+
+  $('mp-launch').addEventListener('click', async () => {
+    const err = $('lobby-error');
+    err.textContent = '';
+    lang = $('mp-lang').value;
+    const s = $('mp-start').value.trim(), t = $('mp-target').value.trim();
+    if (!s || !t) { err.textContent = 'Choisis une page de départ et une page d\'arrivée.'; return; }
+    $('mp-launch').disabled = true;
+    try {
+      const [start, target] = await Promise.all([resolveTitle(s), resolveTitle(t)]);
+      if (!start) err.textContent = `La page « ${s} » n'existe pas.`;
+      else if (!target) err.textContent = `La page « ${t} » n'existe pas.`;
+      else if (norm(start) === norm(target)) err.textContent = 'Le départ et l\'arrivée sont la même page !';
+      else applyRoom(await mpFetch('/api/start', { code: mp.code, playerId: mp.playerId, start, target, lang }));
+    } catch (e) { err.textContent = e.message; }
+    $('mp-launch').disabled = false;
+  });
+
+  $('mp-end').addEventListener('click', () => {
+    if (confirm('Terminer la manche pour tout le monde ?'))
+      mpFetch('/api/end', { code: mp.code, playerId: mp.playerId }).then(applyRoom).catch(e => alert(e.message));
+  });
+  $('lobby-leave').addEventListener('click', () => { if (confirm('Quitter le salon ?')) leaveRoom(); });
+  $('back-lobby-btn').addEventListener('click', backToLobby);
+  $('lobby-copy').addEventListener('click', async () => {
+    const link = (mp.room && mp.room.invite) || `${location.origin}${location.pathname}?room=${mp.code}`;
+    try { await navigator.clipboard.writeText(link); $('lobby-copy').textContent = 'Lien copié ✓'; }
+    catch { prompt('Copie ce lien :', link); }
+    setTimeout(() => { $('lobby-copy').textContent = 'Copier le lien d\'invitation'; }, 2000);
+  });
+
+  // ---------------------------------------------------------------- démarrage (lien de défi partagé ?)
+  renderHistory();
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('lang')) { lang = qs.get('lang'); $('lang').value = lang; }
+  if (qs.get('room')) {
+    const code = qs.get('room').toUpperCase();
+    $('mp-code').value = code;
+    const saved = JSON.parse(sessionStorage.getItem('wikiclick-room') || 'null');
+    if (saved && saved.code === code) {
+      // rechargement de la page : on reprend sa place dans le salon
+      mp.code = saved.code; mp.playerId = saved.playerId;
+      mpFetch(`/api/room?code=${code}&playerId=${saved.playerId}`)
+        .then(enterRoom)
+        .catch(() => { Object.assign(mp, { code: null, playerId: null }); sessionStorage.removeItem('wikiclick-room'); });
+    } else {
+      $('mp-card').scrollIntoView();
+      $(($('mp-name').value ? 'mp-join' : 'mp-name')).focus();
+    }
+  } else if (qs.get('from') && qs.get('to')) {
+    $('start-input').value = qs.get('from');
+    $('target-input').value = qs.get('to');
+    $('play-btn').click();
+  }
+})();
+</script>
+</body>
+</html>

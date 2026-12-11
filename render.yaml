@@ -1,0 +1,10 @@
+# Configuration pour l'hébergeur Render (https://render.com) — offre gratuite.
+# Render lit ce fichier automatiquement quand on crée un « Blueprint » depuis le dépôt GitHub.
+services:
+  - type: web
+    name: wiki-click
+    runtime: python
+    plan: free
+    buildCommand: echo "Rien à installer"
+    startCommand: python3 server.py
+    healthCheckPath: /api/ping
