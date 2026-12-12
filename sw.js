@@ -2,7 +2,7 @@
 // Stratégie « réseau d'abord » : on a toujours la dernière version quand on est connecté ;
 // la copie sert seulement si le réseau ne répond pas. Les articles Wikipédia et l'API
 // multijoueur ne sont jamais mis en cache.
-const CACHE = 'wikiclick-v2';
+const CACHE = 'wikiclick-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
