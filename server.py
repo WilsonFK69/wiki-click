@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATIC_FILES = {                             # seuls fichiers servis
     "/", "/index.html", "/manifest.webmanifest", "/sw.js",
-    "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png",
+    "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/icon-maskable-512.png",
 }
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"    # sans I ni O (confusion avec 1 et 0)
 ONLINE_TIMEOUT = 8        # s sans nouvelles -> joueur affiché hors ligne
