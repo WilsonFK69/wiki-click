@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wiki Click — la course Wikipédia</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔗</text></svg>">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#3366cc">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wiki Click">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
     --bg: #f6f6f3; --panel: #fff; --ink: #1d1d1f; --muted: #6b6b70;
@@ -35,7 +42,10 @@
   .rules ul { padding-left: 1.2em; margin: .4em 0 0; }
   .error { color: var(--bad); font-size: .9rem; min-height: 1.2em; margin-top: 8px; }
   #history-list { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
-  #history-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  #history-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 6px; border-bottom: 1px solid #eee; cursor: pointer; border-radius: 6px; }
+  #history-list li:hover { background: #f3f5fb; }
+  #history-list .when { display: block; font-size: .75rem; color: var(--muted); }
+  #history-list .fail { color: var(--muted); white-space: nowrap; }
   #history-list li:last-child { border-bottom: none; }
   #history-list .score { font-weight: 700; color: var(--good); white-space: nowrap; }
 
@@ -58,7 +68,31 @@
   #target-panel .t-title { font-family: Georgia, serif; font-size: 1.25rem; margin-bottom: 8px; }
   #target-panel img { width: 100%; border-radius: 6px; margin-bottom: 8px; }
   #loading { position: absolute; inset: 0; background: rgba(246,246,243,.75); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: var(--muted); z-index: 3; }
-  @media (max-width: 820px) { #target-panel { display: none; } }
+  #panel-btn, #panel-close { display: none; }
+
+  /* Sommaire de l'article */
+  #toc-btn { position: fixed; left: 16px; bottom: 16px; z-index: 6; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  #toc-panel { position: fixed; left: 16px; bottom: 64px; z-index: 6; width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.2); padding: 10px 0; font-size: .92rem; }
+  #toc-panel .toc-head { padding: 0 14px 6px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  #toc-panel a { display: block; padding: 6px 14px; color: var(--ink); text-decoration: none; }
+  #toc-panel a:hover { background: #f3f5fb; color: var(--accent); }
+  #toc-panel a.lvl3 { padding-left: 30px; font-size: .86rem; color: #444; }
+
+  /* Téléphone */
+  @media (max-width: 820px) {
+    #target-panel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); z-index: 15; box-shadow: -4px 0 18px rgba(0,0,0,.25); }
+    #target-panel.open { display: block; }
+    #panel-btn { display: inline-block; }
+    #panel-close { display: block; width: 100%; margin-bottom: 14px; }
+    #hud { gap: 10px; padding: 8px 12px; }
+    #hud .goal { flex-basis: 100%; min-width: 0; }
+    #article { padding: 16px 14px 90px; font-size: 1rem; }
+    #article .infobox, #article .infobox_v2, #article .infobox_v3, #article table.infobox { float: none; width: auto; max-width: 100%; margin: 0 0 1em; }
+    #article figure, #article .thumb { float: none; margin: .5em auto 1em; }
+    #article table { display: block; overflow-x: auto; max-width: 100%; }
+    #home h1 { font-size: 2.1rem; }
+  }
 
   /* ---------- Contenu Wikipédia (styles minimaux) ---------- */
   #article a.game-link { color: var(--accent); text-decoration: none; }
@@ -88,7 +122,7 @@
 
   /* ---------- Victoire ---------- */
   #win { position: fixed; inset: 0; background: rgba(20,20,25,.55); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
-  #win .card { max-width: 520px; width: 100%; text-align: center; }
+  #win .card { max-width: 520px; width: 100%; text-align: center; max-height: 92vh; overflow-y: auto; }
   #win h2 { font-family: Georgia, serif; font-size: 2rem; margin: 0 0 .3em; }
   #win .big { display: flex; justify-content: center; gap: 32px; margin: 16px 0; }
   #win .path { text-align: left; font-size: .9rem; background: #f6f6f3; border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-height: 220px; overflow-y: auto; }
@@ -100,6 +134,19 @@
   #win .optimal ol { margin: 6px 0 0; padding-left: 1.4em; }
   #win .muted { color: var(--muted); }
   .muted { color: var(--muted); }
+
+  /* Détail d'une partie de l'historique */
+  #detail { position: fixed; inset: 0; background: rgba(20,20,25,.55); display: flex; align-items: center; justify-content: center; z-index: 25; padding: 16px; }
+  #detail .card { max-width: 520px; width: 100%; max-height: 92vh; overflow-y: auto; }
+  #detail h2 { font-family: Georgia, serif; margin: 0 0 4px; font-size: 1.5rem; }
+  #detail .big { display: flex; justify-content: center; gap: 32px; margin: 14px 0; }
+  #detail .box { font-size: .9rem; background: #f6f6f3; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  #detail .box.dashed { background: none; border: 1px dashed var(--border); }
+  #detail ol { margin: 6px 0 0; padding-left: 1.4em; }
+  #detail .actions { justify-content: center; }
+  .link-btn { background: none; color: var(--muted); padding: 0; font-weight: normal; font-size: .82rem; text-decoration: underline; }
+  .link-btn:hover { background: none; color: var(--bad); }
+  #install-card .actions { margin-top: 10px; }
 
   /* ---------- Multijoueur ---------- */
   #mp-card p { margin: .3em 0 1em; font-size: .92rem; }
@@ -188,13 +235,25 @@
     <ul>
       <li>Seuls les liens vers d'autres articles comptent (pas de catégories, fichiers, liens externes…).</li>
       <li>Pas de barre de recherche, pas de bouton retour : chaque clic compte.</li>
+      <li>Le bouton « Sommaire » permet de sauter à une partie de l'article : ça ne compte pas comme un clic.</li>
+      <li>Si tu abandonnes, le jeu te montre le chemin le plus court.</li>
       <li>Tu gagnes dès que tu arrives sur la page cible. Le panneau de droite te la décrit pour t'aider à t'orienter.</li>
     </ul>
   </div>
 
   <div class="card" id="history-card">
-    <b>Tes meilleurs scores</b>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <b>Historique des parties</b>
+      <button class="link-btn" id="history-clear">Effacer</button>
+    </div>
+    <div class="muted" style="font-size:.82rem;margin:2px 0 6px">Touche une partie pour revoir ton chemin.</div>
     <ul id="history-list"></ul>
+  </div>
+
+  <div class="card hidden" id="install-card">
+    <b>📱 Installer Wiki Click sur ton téléphone</b>
+    <div id="install-text" class="muted" style="font-size:.9rem;margin-top:6px"></div>
+    <div class="actions hidden" id="install-actions"><button id="install-btn">Installer l'application</button></div>
   </div>
 </section>
 
@@ -266,6 +325,7 @@
     <div class="goal">De <b id="hud-start"></b> vers <b id="hud-target"></b></div>
     <div class="stat"><div class="v" id="hud-clicks">0</div><div class="l">clics</div></div>
     <div class="stat"><div class="v" id="hud-time">0:00</div><div class="l">temps</div></div>
+    <button class="secondary" id="panel-btn" title="Cible et joueurs">🎯 Cible</button>
     <button class="secondary" id="quit-btn">Abandonner</button>
   </div>
   <div id="trail"></div>
@@ -275,6 +335,7 @@
       <article id="article"></article>
     </div>
     <aside id="target-panel">
+      <button class="secondary" id="panel-close">✕ Fermer</button>
       <div id="mp-panel" class="hidden">
         <h3>Joueurs</h3>
         <ol class="board" id="mp-board"></ol>
@@ -283,12 +344,14 @@
       <div id="target-info"></div>
     </aside>
   </div>
+  <button class="secondary hidden" id="toc-btn">☰ Sommaire</button>
+  <nav id="toc-panel" class="hidden"></nav>
 </section>
 
-<!-- ================= VICTOIRE ================= -->
+<!-- ================= FIN DE PARTIE (victoire ou abandon) ================= -->
 <div id="win" class="hidden">
   <div class="card">
-    <h2>🎉 Arrivé !</h2>
+    <h2 id="win-title">🎉 Arrivé !</h2>
     <div id="win-sub"></div>
     <div class="big">
       <div class="stat"><div class="v" id="win-clicks"></div><div class="l">clics</div></div>
@@ -303,6 +366,24 @@
       <button id="share-btn" class="secondary solo-only">Copier le lien du défi</button>
       <button id="new-btn" class="solo-only">Nouveau défi</button>
       <button id="back-lobby-btn" class="hidden">Retour au salon</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DÉTAIL D'UNE PARTIE ================= -->
+<div id="detail" class="hidden">
+  <div class="card">
+    <h2 id="detail-title"></h2>
+    <div class="muted" id="detail-sub"></div>
+    <div class="big">
+      <div class="stat"><div class="v" id="detail-clicks"></div><div class="l">clics</div></div>
+      <div class="stat"><div class="v" id="detail-time"></div><div class="l">temps</div></div>
+    </div>
+    <div class="box"><b>Ton chemin</b><ol id="detail-path"></ol></div>
+    <div class="box dashed" id="detail-optimal"></div>
+    <div class="actions">
+      <button class="secondary" id="detail-close">Fermer</button>
+      <button id="detail-replay">Rejouer ce défi</button>
     </div>
   </div>
 </div>
@@ -580,6 +661,22 @@
       }
     });
     $('article-wrap').scrollTop = 0;
+    buildToc();
+  }
+
+  // Sommaire : la liste des titres de parties de l'article (sauter à une partie ne compte pas comme un clic)
+  function buildToc() {
+    const art = $('article');
+    const items = [];
+    art.querySelectorAll('h2, h3').forEach((h, i) => {
+      const text = h.textContent.trim();
+      if (!text || h.closest('.navbox, .infobox, table')) return;
+      h.dataset.toc = i;
+      items.push(`<a href="#" data-toc="${i}" class="lvl${h.tagName === 'H3' ? 3 : 2}">${escapeHtml(text)}</a>`);
+    });
+    $('toc-panel').innerHTML = `<div class="toc-head">Sommaire</div><a href="#" data-toc="top">↑ Début de l'article</a>` + items.join('');
+    $('toc-panel').classList.add('hidden');
+    $('toc-btn').classList.toggle('hidden', items.length === 0);
   }
 
   async function goTo(title, countsAsClick) {
@@ -617,7 +714,8 @@
   }
 
   async function startGame(start, target, opts = {}) {
-    Object.assign(game, { start, target, current: null, path: [], clicks: 0, over: false, busy: false });
+    Object.assign(game, { start, target, current: null, path: [], clicks: 0, over: false, busy: false, won: false, historyId: null });
+    $('target-panel').classList.remove('open');
     // Le calcul du chemin optimal tourne en arrière-plan pendant la partie
     const id = game.id = (game.id || 0) + 1;
     game.solution = null; game.solverProgress = 0;
@@ -625,7 +723,12 @@
       isCancelled: () => game.id !== id,
       onProgress: (n) => { if (game.id === id) { game.solverProgress = n; if (game.over) renderOptimal(); } }
     })
-      .then(res => { if (game.id === id) { game.solution = res; renderOptimal(); } })
+      .then(res => {
+        if (game.id !== id) return;
+        game.solution = res;
+        renderOptimal();
+        if (game.historyId && res.path) updateHistory(game.historyId, { optimal: res.path });
+      })
       .catch(e => { if (game.id === id) { game.solution = { path: null, error: e.message }; renderOptimal(); } });
     $('hud-start').textContent = start;
     $('hud-target').textContent = target;
@@ -642,30 +745,49 @@
     game.timer = setInterval(() => { $('hud-time').textContent = fmtTime(Date.now() - game.t0); }, 250);
   }
 
-  function win() {
+  const win = () => endGame(true);
+
+  // Fin de partie : arrivée sur la cible (won = true) ou abandon (won = false).
+  // Dans les deux cas on montre le chemin parcouru et le chemin le plus court.
+  function endGame(won) {
     game.over = true;
+    game.won = won;
     clearInterval(game.timer);
+    $('toc-panel').classList.add('hidden');
+    $('toc-btn').classList.add('hidden');
     const elapsed = Date.now() - game.t0;
-    const key = `${lang}|${game.start}|${game.target}`;
-    const scores = JSON.parse(localStorage.getItem('wikiclick-scores') || '{}');
-    const prev = scores[key];
-    const isRecord = !prev || game.clicks < prev.clicks || (game.clicks === prev.clicks && elapsed < prev.time);
-    if (isRecord) {
-      scores[key] = { lang, start: game.start, target: game.target, clicks: game.clicks, time: elapsed, date: Date.now() };
-      localStorage.setItem('wikiclick-scores', JSON.stringify(scores));
+    let isRecord = false, recordHtml;
+    if (won) {
+      const key = `${lang}|${game.start}|${game.target}`;
+      const scores = JSON.parse(localStorage.getItem('wikiclick-scores') || '{}');
+      const prev = scores[key];
+      isRecord = !prev || game.clicks < prev.clicks || (game.clicks === prev.clicks && elapsed < prev.time);
+      if (isRecord) {
+        scores[key] = { lang, start: game.start, target: game.target, clicks: game.clicks, time: elapsed, date: Date.now() };
+        localStorage.setItem('wikiclick-scores', JSON.stringify(scores));
+      }
+      recordHtml = isRecord
+        ? `<span class="record">${prev ? `Nouveau record ! (avant : ${prev.clicks} clics)` : 'Premier score enregistré pour ce défi !'}</span>`
+        : `Ton record : ${prev.clicks} clics en ${fmtTime(prev.time)}`;
+    } else {
+      recordHtml = '<span class="muted">Pas de chance cette fois ! Voici le chemin le plus court pour la prochaine fois 👇</span>';
     }
+    game.historyId = addHistory({
+      lang, start: game.start, target: game.target, won, clicks: game.clicks, time: elapsed,
+      path: [...game.path], optimal: game.solution && game.solution.path || null,
+      record: isRecord, mode: mp.inGame ? 'multi' : 'solo'
+    });
+    $('win-title').textContent = won ? '🎉 Arrivé !' : '🏳️ Abandon';
     $('win-sub').textContent = `${game.start} → ${game.target}`;
     $('win-clicks').textContent = game.clicks;
     $('win-time').textContent = fmtTime(elapsed);
-    $('win-record').innerHTML = isRecord
-      ? `<span class="record">${prev ? `Nouveau record ! (avant : ${prev.clicks} clics)` : 'Premier score enregistré pour ce défi !'}</span>`
-      : `Ton record : ${prev.clicks} clics en ${fmtTime(prev.time)}`;
+    $('win-record').innerHTML = recordHtml;
     $('win-path').innerHTML = game.path.map(t => `<li>${escapeHtml(t)}</li>`).join('');
     renderOptimal();
     document.querySelectorAll('#win .solo-only').forEach(b => b.classList.toggle('hidden', mp.inGame));
     $('back-lobby-btn').classList.toggle('hidden', !mp.inGame);
     $('win-ranking').classList.toggle('hidden', !mp.inGame);
-    if (mp.inGame) { mpProgress({ finished: true }); renderMp(); }
+    if (mp.inGame) { mpProgress(won ? { finished: true } : { gaveUp: true }); renderMp(); }
     $('win').classList.remove('hidden');
   }
 
@@ -685,7 +807,7 @@
     }
     const best = sol.path.length - 1;
     const diff = game.clicks - best;
-    const verdict = diff <= 0
+    const verdict = !game.won ? `Il fallait ${best} clic${best > 1 ? 's' : ''} depuis « ${escapeHtml(game.start)} ».` : diff <= 0
       ? '<span class="record">🏆 Parfait, tu as trouvé un chemin optimal !</span>'
       : `Tu as fait <b>${diff}</b> clic${diff > 1 ? 's' : ''} de plus que l'optimum.`;
     box.innerHTML = `<div>Chemin le plus court : <b>${best} clic${best > 1 ? 's' : ''}</b></div>` +
@@ -702,13 +824,62 @@
     show('home');
   }
 
+  // ---------------------------------------------------------------- historique des parties
+  const HISTORY_KEY = 'wikiclick-history', HISTORY_MAX = 50;
+  const loadHistory = () => JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+  const saveHistory = (list) => localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+
+  function addHistory(entry) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    saveHistory([{ id, date: Date.now(), ...entry }, ...loadHistory()]);
+    return id;
+  }
+  function updateHistory(id, changes) {
+    saveHistory(loadHistory().map(e => e.id === id ? { ...e, ...changes } : e));
+  }
+
+  // Les anciens « meilleurs scores » (avant l'historique) sont repris une fois, sans chemin
+  if (!localStorage.getItem(HISTORY_KEY)) {
+    const old = Object.values(JSON.parse(localStorage.getItem('wikiclick-scores') || '{}'))
+      .sort((a, b) => b.date - a.date)
+      .map(s => ({ id: 'old' + s.date, date: s.date, lang: s.lang, start: s.start, target: s.target, won: true,
+                   clicks: s.clicks, time: s.time, path: null, optimal: null, record: true, mode: 'solo' }));
+    saveHistory(old);
+  }
+
+  const fmtDate = (ms) => new Date(ms).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
   function renderHistory() {
-    const scores = Object.values(JSON.parse(localStorage.getItem('wikiclick-scores') || '{}'))
-      .sort((a, b) => b.date - a.date).slice(0, 10);
-    $('history-card').classList.toggle('hidden', scores.length === 0);
-    $('history-list').innerHTML = scores.map(s =>
-      `<li><span>${escapeHtml(s.start)} → ${escapeHtml(s.target)} <small style="color:var(--muted)">(${s.lang})</small></span>` +
-      `<span class="score">${s.clicks} clics · ${fmtTime(s.time)}</span></li>`).join('');
+    const list = loadHistory();
+    $('history-card').classList.toggle('hidden', list.length === 0);
+    $('history-list').innerHTML = list.map(e =>
+      `<li data-id="${e.id}"><span>${e.won ? '✅' : '🏳️'} ${escapeHtml(e.start)} → ${escapeHtml(e.target)}` +
+      `<span class="when">${fmtDate(e.date)} · ${e.lang}${e.mode === 'multi' ? ' · à plusieurs' : ''}${e.record ? ' · 🏆 record' : ''}</span></span>` +
+      (e.won ? `<span class="score">${e.clicks} clic${e.clicks > 1 ? 's' : ''} · ${fmtTime(e.time)}</span>`
+             : `<span class="fail">abandon · ${fmtTime(e.time)}</span>`) + `</li>`).join('');
+  }
+
+  let detailEntry = null;
+  function showDetail(id) {
+    const e = loadHistory().find(x => x.id === id);
+    if (!e) return;
+    detailEntry = e;
+    $('detail-title').textContent = e.won ? '✅ Réussi' : '🏳️ Abandonné';
+    $('detail-sub').textContent = `${e.start} → ${e.target} · ${fmtDate(e.date)}${e.mode === 'multi' ? ' · à plusieurs' : ''}`;
+    $('detail-clicks').textContent = e.clicks;
+    $('detail-time').textContent = fmtTime(e.time);
+    $('detail-path').innerHTML = e.path
+      ? e.path.map(t => `<li>${escapeHtml(t)}</li>`).join('')
+      : '<li class="muted">Chemin non enregistré (partie jouée avant l\'historique).</li>';
+    if (e.optimal) {
+      const best = e.optimal.length - 1;
+      $('detail-optimal').innerHTML = `Chemin le plus court : <b>${best} clic${best > 1 ? 's' : ''}</b>` +
+        (e.won ? (e.clicks <= best ? ' — 🏆 tu l\'avais trouvé !' : ` — tu en as fait ${e.clicks - best} de plus.`) : '') +
+        `<ol>${e.optimal.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ol>`;
+    } else {
+      $('detail-optimal').innerHTML = '<span class="muted">Chemin le plus court non disponible pour cette partie.</span>';
+    }
+    $('detail').classList.remove('hidden');
   }
 
   // ---------------------------------------------------------------- événements
@@ -763,11 +934,41 @@
   });
 
   $('quit-btn').addEventListener('click', () => {
-    if (mp.inGame) {
-      if (game.over || confirm('Abandonner cette manche ?')) { if (!game.over) mpProgress({ gaveUp: true }); backToLobby(); }
-      return;
-    }
-    if (game.over || confirm('Abandonner cette partie ?')) quitToHome();
+    if (game.over) { if (mp.inGame) backToLobby(); else quitToHome(); return; }
+    if (confirm(mp.inGame ? 'Abandonner cette manche ?' : 'Abandonner cette partie ?')) endGame(false);
+  });
+
+  // Sommaire
+  $('toc-btn').addEventListener('click', () => $('toc-panel').classList.toggle('hidden'));
+  $('toc-panel').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-toc]');
+    if (!a) return;
+    e.preventDefault();
+    const key = a.dataset.toc;
+    if (key === 'top') $('article-wrap').scrollTo({ top: 0, behavior: 'smooth' });
+    else { const h = $('article').querySelector(`[data-toc="${key}"]`); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    $('toc-panel').classList.add('hidden');
+  });
+  $('article-wrap').addEventListener('click', () => $('toc-panel').classList.add('hidden'));
+
+  // Panneau cible / joueurs sur téléphone
+  $('panel-btn').addEventListener('click', () => $('target-panel').classList.toggle('open'));
+  $('panel-close').addEventListener('click', () => $('target-panel').classList.remove('open'));
+
+  // Historique
+  $('history-list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) showDetail(li.dataset.id); });
+  $('detail-close').addEventListener('click', () => $('detail').classList.add('hidden'));
+  $('detail').addEventListener('click', (e) => { if (e.target.id === 'detail') $('detail').classList.add('hidden'); });
+  $('detail-replay').addEventListener('click', () => {
+    if (!detailEntry) return;
+    $('detail').classList.add('hidden');
+    lang = detailEntry.lang; $('lang').value = lang;
+    startGame(detailEntry.start, detailEntry.target);
+  });
+  $('history-clear').addEventListener('click', () => {
+    if (!confirm('Effacer tout l\'historique des parties ? (tes records sont gardés)')) return;
+    saveHistory([]);
+    renderHistory();
   });
   $('new-btn').addEventListener('click', quitToHome);
   $('replay-btn').addEventListener('click', () => startGame(game.start, game.target));
@@ -993,6 +1194,38 @@
     catch { prompt('Copie ce lien :', link); }
     setTimeout(() => { $('lobby-copy').textContent = 'Copier le lien d\'invitation'; }, 2000);
   });
+
+  // ---------------------------------------------------------------- application installable
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  let installPrompt = null;
+  if (!standalone) {
+    if (isIOS) {
+      $('install-text').innerHTML = 'Dans Safari, touche le bouton <b>Partager</b> (le carré avec une flèche ⬆️), puis <b>« Sur l\'écran d\'accueil »</b>. Wiki Click aura son icône, comme une vraie application.';
+      $('install-card').classList.remove('hidden');
+    } else if (isAndroid) {
+      $('install-text').innerHTML = 'Dans Chrome, ouvre le menu <b>⋮</b> puis <b>« Installer l\'application »</b> (ou « Ajouter à l\'écran d\'accueil »).';
+      $('install-card').classList.remove('hidden');
+    }
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    $('install-text').textContent = 'Ajoute Wiki Click à ton écran d\'accueil : il s\'ouvrira en plein écran, comme une vraie application.';
+    $('install-actions').classList.remove('hidden');
+    $('install-card').classList.remove('hidden');
+  });
+  $('install-btn').addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $('install-card').classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => $('install-card').classList.add('hidden'));
 
   // ---------------------------------------------------------------- démarrage (lien de défi partagé ?)
   renderHistory();
