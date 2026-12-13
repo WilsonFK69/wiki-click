@@ -64,6 +64,8 @@ def new_player(name):
         "seen": now_ms(),
         "in_round": False,
         "clicks": 0,
+        "penalty": 0,
+        "hints": 0,
         "current": None,
         "finished": False,
         "finish_time": None,
@@ -74,7 +76,7 @@ def new_player(name):
 
 
 def reset_round_state(p, in_round):
-    p.update(in_round=in_round, clicks=0, current=None, finished=False,
+    p.update(in_round=in_round, clicks=0, penalty=0, hints=0, current=None, finished=False,
              finish_time=None, gave_up=False, path=[])
 
 
@@ -106,7 +108,7 @@ def is_online(p):
 def ranking_key(p):
     # Arrivés d'abord (moins de clics, puis plus rapide), puis en course, puis abandons
     if p["finished"]:
-        return (0, p["clicks"], p["finish_time"])
+        return (0, p["clicks"] + p["penalty"], p["finish_time"])   # les indices comptent comme des clics
     if not p["gave_up"]:
         return (1, -p["clicks"], 0)
     return (2, 0, 0)
@@ -153,6 +155,8 @@ def public_state(room, pid):
             "online": is_online(p),
             "inRound": p["in_round"],
             "clicks": p["clicks"],
+            "penalty": p["penalty"],
+            "hints": p["hints"],
             "finished": p["finished"],
             "finishTime": p["finish_time"],
             "gaveUp": p["gave_up"],
@@ -221,6 +225,8 @@ def api_progress(body):
     if room["status"] == "playing" and p["in_round"] and body.get("round") == room["round"] \
             and not p["finished"] and not p["gave_up"]:
         p["clicks"] = int(body.get("clicks") or 0)
+        p["penalty"] = max(p["penalty"], int(body.get("penalty") or 0))
+        p["hints"] = max(p["hints"], int(body.get("hints") or 0))
         p["current"] = body.get("current")
         p["path"] = list(body.get("path") or [])[:500]
         if body.get("finished"):

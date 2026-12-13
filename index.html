@@ -71,6 +71,16 @@
   #panel-btn, #panel-close { display: none; }
 
   /* Sommaire de l'article */
+  #hint-box { background: #fff8e1; border-bottom: 1px solid #efd88f; padding: 10px 18px; font-size: .92rem; line-height: 1.45; }
+  #hint-box .hint-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  #hint-box ul { margin: 4px 0 8px; padding-left: 1.2em; }
+  #hint-box li { margin: 3px 0; }
+  #hint-box .hint-close { background: none; color: var(--muted); padding: 2px 6px; font-weight: normal; }
+  #hint-box .hint-close:hover { background: none; color: var(--ink); }
+  #hint-next { background: #e0a800; color: #1d1d1f; }
+  #hint-next:hover { background: #c99700; }
+  .pen { font-size: .8rem; color: #b07d00; font-weight: 700; margin-left: 2px; }
+  .desc { font-size: .8rem; color: var(--muted); margin-top: 4px; min-height: 1em; line-height: 1.35; }
   #toc-btn { position: fixed; left: 16px; bottom: 16px; z-index: 6; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
   #toc-panel { position: fixed; left: 16px; bottom: 64px; z-index: 6; width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto;
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.2); padding: 10px 0; font-size: .92rem; }
@@ -191,12 +201,21 @@
       </select>
     </div>
     <div class="field">
+      <label for="diff">Pages au hasard</label>
+      <select id="diff" class="diff-select">
+        <option value="facile">Facile : des sujets que tout le monde connaît</option>
+        <option value="moyen">Moyen : des sujets assez connus</option>
+        <option value="expert">Expert : n'importe quelle page de Wikipédia</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="start-input">Page de départ</label>
       <div class="row">
         <input id="start-input" list="start-suggest" placeholder="ex. Fromage" autocomplete="off">
         <button class="secondary" data-random="start-input" title="Page au hasard">🎲</button>
       </div>
       <datalist id="start-suggest"></datalist>
+      <div class="desc" id="start-input-desc"></div>
     </div>
     <div class="field">
       <label for="target-input">Page d'arrivée</label>
@@ -205,6 +224,7 @@
         <button class="secondary" data-random="target-input" title="Page au hasard">🎲</button>
       </div>
       <datalist id="target-suggest"></datalist>
+      <div class="desc" id="target-input-desc"></div>
     </div>
     <div class="actions">
       <button id="play-btn">Jouer</button>
@@ -236,6 +256,7 @@
       <li>Seuls les liens vers d'autres articles comptent (pas de catégories, fichiers, liens externes…).</li>
       <li>Pas de barre de recherche, pas de bouton retour : chaque clic compte.</li>
       <li>Le bouton « Sommaire » permet de sauter à une partie de l'article : ça ne compte pas comme un clic.</li>
+      <li>💡 Bloqué ? Jusqu'à 3 indices par page, de plus en plus précis, qui ajoutent des clics de pénalité (+1, +2 puis +3).</li>
       <li>Si tu abandonnes, le jeu te montre le chemin le plus court.</li>
       <li>Tu gagnes dès que tu arrives sur la page cible. Le panneau de droite te la décrit pour t'aider à t'orienter.</li>
     </ul>
@@ -289,12 +310,21 @@
       </select>
     </div>
     <div class="field">
+      <label for="mp-diff">Pages au hasard</label>
+      <select id="mp-diff" class="diff-select">
+        <option value="facile">Facile : des sujets que tout le monde connaît</option>
+        <option value="moyen">Moyen : des sujets assez connus</option>
+        <option value="expert">Expert : n'importe quelle page de Wikipédia</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="mp-start">Page de départ</label>
       <div class="row">
         <input id="mp-start" list="mp-start-suggest" placeholder="ex. Fromage" autocomplete="off">
         <button class="secondary" data-random="mp-start" title="Page au hasard">🎲</button>
       </div>
       <datalist id="mp-start-suggest"></datalist>
+      <div class="desc" id="mp-start-desc"></div>
     </div>
     <div class="field">
       <label for="mp-target">Page d'arrivée</label>
@@ -303,6 +333,7 @@
         <button class="secondary" data-random="mp-target" title="Page au hasard">🎲</button>
       </div>
       <datalist id="mp-target-suggest"></datalist>
+      <div class="desc" id="mp-target-desc"></div>
     </div>
     <div class="actions">
       <button id="mp-launch">Lancer la manche</button>
@@ -325,10 +356,12 @@
     <div class="goal">De <b id="hud-start"></b> vers <b id="hud-target"></b></div>
     <div class="stat"><div class="v" id="hud-clicks">0</div><div class="l">clics</div></div>
     <div class="stat"><div class="v" id="hud-time">0:00</div><div class="l">temps</div></div>
+    <button class="secondary" id="hint-btn" title="Obtenir un indice (avec pénalité)">💡 Indice</button>
     <button class="secondary" id="panel-btn" title="Cible et joueurs">🎯 Cible</button>
     <button class="secondary" id="quit-btn">Abandonner</button>
   </div>
   <div id="trail"></div>
+  <div id="hint-box" class="hidden"></div>
   <div id="main">
     <div id="article-wrap">
       <div id="loading" class="hidden">Chargement…</div>
@@ -410,8 +443,8 @@
   ]);
 
   // ---------------------------------------------------------------- API Wikipédia
-  async function api(params) {
-    const url = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+  async function api(params, inLang = lang) {
+    const url = new URL(`https://${inLang}.wikipedia.org/w/api.php`);
     for (const [k, v] of Object.entries({ ...params, format: 'json', formatversion: 2, origin: '*' })) url.searchParams.set(k, v);
     const res = await fetch(url);
     if (!res.ok) throw new Error('Erreur réseau (' + res.status + ')');
@@ -428,8 +461,53 @@
     return p.title;
   }
 
-  // Pages au hasard, en évitant les pages d'homonymie et les articles trop courts
-  async function randomTitles(n) {
+  // Pages au hasard selon la difficulté :
+  //  - facile : les 1 000 « articles vitaux » de Wikipédia (pays, animaux, personnages célèbres…)
+  //  - moyen  : les 10 000 articles vitaux suivants, rangés par thème
+  //  - expert : n'importe quel article (assez long) de Wikipédia
+  // Les listes viennent de Wikipédia en anglais et sont traduites via les liens entre langues.
+  const VITAL_EASY = 'Wikipedia:Vital articles/Level/3';
+  const VITAL_MEDIUM = ['Arts', 'Biology and health sciences', 'Everyday life', 'Geography', 'History', 'Mathematics',
+    'People', 'Philosophy and religion', 'Physical sciences', 'Society and social sciences', 'Technology']
+    .map(t => 'Wikipedia:Vital articles/Level 4/' + t);
+  const vitalCache = {};
+  const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  async function vitalList(page) {
+    if (vitalCache[page]) return vitalCache[page];
+    const stored = JSON.parse(localStorage.getItem('wikiclick-list:' + page) || 'null');
+    if (stored && Date.now() - stored.date < 14 * 86400000) return (vitalCache[page] = stored.titles);
+    const titles = [];
+    let cont = {};
+    for (let i = 0; i < 10; i++) {
+      const d = await api({ action: 'query', titles: page, redirects: 1, prop: 'links', plnamespace: 0, pllimit: 'max', ...cont }, 'en');
+      titles.push(...(d.query.pages[0].links || []).map(l => l.title));
+      if (!d.continue) break;
+      cont = d.continue;
+    }
+    try { localStorage.setItem('wikiclick-list:' + page, JSON.stringify({ date: Date.now(), titles })); } catch { /* stockage plein */ }
+    return (vitalCache[page] = titles);
+  }
+
+  // Traduit des titres anglais dans la langue du jeu (ceux sans traduction sont écartés)
+  async function translateTitles(titles) {
+    if (lang === 'en') return titles;
+    const d = await api({ action: 'query', titles: titles.slice(0, 50).join('|'), prop: 'langlinks', lllang: lang, lllimit: 'max', redirects: 1 }, 'en');
+    return d.query.pages.filter(p => p.langlinks && p.langlinks.length).map(p => p.langlinks[0].title);
+  }
+
+  async function randomTitles(n, diff = 'facile') {
+    if (diff === 'facile' || diff === 'moyen') {
+      const candidates = [];
+      for (let i = 0; i < n * 4; i++) {
+        const list = await vitalList(diff === 'facile' ? VITAL_EASY : pickRandom(VITAL_MEDIUM));
+        candidates.push(pickRandom(list));
+      }
+      const out = [...new Set(await translateTitles(candidates))]
+        .filter(t => !t.includes(':') || !NAMESPACES.has(t.split(':')[0].toLowerCase()));
+      out.sort(() => Math.random() - .5);
+      if (out.length >= n) return out.slice(0, n);
+    }
     const out = [];
     for (let tries = 0; out.length < n && tries < 5; tries++) {
       const d = await api({
@@ -442,6 +520,26 @@
       for (const t of good) if (out.length < n && !out.includes(t)) out.push(t);
     }
     return out;
+  }
+
+  // Petite description sous un champ (« Lune : satellite naturel de la Terre ») pour savoir de quoi il s'agit
+  const descTimers = {};
+  function describeField(inputId) {
+    const el = $(inputId + '-desc');
+    clearTimeout(descTimers[inputId]);
+    const title = $(inputId).value.trim();
+    if (!title) { el.textContent = ''; return; }
+    descTimers[inputId] = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+        if (!res.ok) { el.textContent = res.status === 404 ? 'Page introuvable.' : ''; return; }
+        const s = await res.json();
+        if ($(inputId).value.trim() !== title) return;
+        let txt = s.description || (s.extract || '').split(/(?<=\.)\s/)[0] || '';
+        if (txt.length > 140) txt = txt.slice(0, 137) + '…';
+        el.textContent = txt ? `ℹ️ ${txt}` : '';
+      } catch { el.textContent = ''; }
+    }, 350);
   }
 
   async function suggest(query, datalist) {
@@ -692,7 +790,9 @@
       if (countsAsClick) game.clicks++;
       game.current = real;
       game.path.push(real);
+      game.hintLevel = 0; game.hintTexts = [];      // les indices portent sur la page actuelle
       renderArticle(real, d.parse.text);
+      if (!$('hint-box').classList.contains('hidden')) renderHintBox();
       updateHud();
       if (norm(real) === norm(game.target)) win();
       else if (countsAsClick) mpProgress();
@@ -706,7 +806,7 @@
 
   // ---------------------------------------------------------------- partie
   function updateHud() {
-    $('hud-clicks').textContent = game.clicks;
+    $('hud-clicks').innerHTML = game.clicks + (game.penalty ? `<span class="pen">+${game.penalty}</span>` : '');
     $('trail').innerHTML = game.path
       .map((t, i) => i === game.path.length - 1 ? `<span class="cur">${escapeHtml(t)}</span>` : escapeHtml(t))
       .join(' → ');
@@ -714,7 +814,9 @@
   }
 
   async function startGame(start, target, opts = {}) {
-    Object.assign(game, { start, target, current: null, path: [], clicks: 0, over: false, busy: false, won: false, historyId: null });
+    Object.assign(game, { start, target, current: null, path: [], clicks: 0, over: false, busy: false, won: false, historyId: null,
+                          penalty: 0, hints: 0, hintLevel: 0, hintTexts: [], hintPaths: {} });
+    $('hint-box').classList.add('hidden');
     $('target-panel').classList.remove('open');
     // Le calcul du chemin optimal tourne en arrière-plan pendant la partie
     const id = game.id = (game.id || 0) + 1;
@@ -756,14 +858,15 @@
     $('toc-panel').classList.add('hidden');
     $('toc-btn').classList.add('hidden');
     const elapsed = Date.now() - game.t0;
+    const total = game.clicks + (game.penalty || 0);   // les indices comptent comme des clics en plus
     let isRecord = false, recordHtml;
     if (won) {
       const key = `${lang}|${game.start}|${game.target}`;
       const scores = JSON.parse(localStorage.getItem('wikiclick-scores') || '{}');
       const prev = scores[key];
-      isRecord = !prev || game.clicks < prev.clicks || (game.clicks === prev.clicks && elapsed < prev.time);
+      isRecord = !prev || total < prev.clicks || (total === prev.clicks && elapsed < prev.time);
       if (isRecord) {
-        scores[key] = { lang, start: game.start, target: game.target, clicks: game.clicks, time: elapsed, date: Date.now() };
+        scores[key] = { lang, start: game.start, target: game.target, clicks: total, time: elapsed, date: Date.now() };
         localStorage.setItem('wikiclick-scores', JSON.stringify(scores));
       }
       recordHtml = isRecord
@@ -774,12 +877,14 @@
     }
     game.historyId = addHistory({
       lang, start: game.start, target: game.target, won, clicks: game.clicks, time: elapsed,
+      hints: game.hints || 0, penalty: game.penalty || 0,
       path: [...game.path], optimal: game.solution && game.solution.path || null,
       record: isRecord, mode: mp.inGame ? 'multi' : 'solo'
     });
     $('win-title').textContent = won ? '🎉 Arrivé !' : '🏳️ Abandon';
     $('win-sub').textContent = `${game.start} → ${game.target}`;
-    $('win-clicks').textContent = game.clicks;
+    $('win-clicks').innerHTML = game.clicks + (game.penalty ? `<span class="pen">+${game.penalty}</span>` : '');
+    if (game.hints) recordHtml += `<div class="muted" style="font-size:.85rem">💡 ${game.hints} indice${game.hints > 1 ? 's' : ''} utilisé${game.hints > 1 ? 's' : ''} : +${game.penalty} clic${game.penalty > 1 ? 's' : ''} de pénalité</div>`;
     $('win-time').textContent = fmtTime(elapsed);
     $('win-record').innerHTML = recordHtml;
     $('win-path').innerHTML = game.path.map(t => `<li>${escapeHtml(t)}</li>`).join('');
@@ -807,7 +912,9 @@
     }
     const best = sol.path.length - 1;
     const diff = game.clicks - best;
-    const verdict = !game.won ? `Il fallait ${best} clic${best > 1 ? 's' : ''} depuis « ${escapeHtml(game.start)} ».` : diff <= 0
+    const verdict = !game.won ? `Il fallait ${best} clic${best > 1 ? 's' : ''} depuis « ${escapeHtml(game.start)} ».`
+      : (diff <= 0 && game.hints) ? `Chemin optimal trouvé, avec l'aide de ${game.hints} indice${game.hints > 1 ? 's' : ''}.`
+      : diff <= 0
       ? '<span class="record">🏆 Parfait, tu as trouvé un chemin optimal !</span>'
       : `Tu as fait <b>${diff}</b> clic${diff > 1 ? 's' : ''} de plus que l'optimum.`;
     box.innerHTML = `<div>Chemin le plus court : <b>${best} clic${best > 1 ? 's' : ''}</b></div>` +
@@ -823,6 +930,105 @@
     renderHistory();
     show('home');
   }
+
+  // ---------------------------------------------------------------- indices
+  // 3 indices par page, de plus en plus précis ; chacun ajoute des clics de pénalité au score.
+  const HINTS = [
+    { cost: 1, name: 'la distance' },
+    { cost: 2, name: 'où chercher sur la page' },
+    { cost: 3, name: 'la page suivante' },
+  ];
+
+  // Chemin le plus court depuis la page actuelle (réutilise la solution de départ si on est dessus)
+  function pathFromHere() {
+    const cur = game.current, id = game.id;
+    const sol = game.solution && game.solution.path;
+    if (sol && sol.indexOf(cur) >= 0) return Promise.resolve(sol.slice(sol.indexOf(cur)));
+    if (!game.hintPaths[cur]) {
+      game.hintPaths[cur] = playableShortestPath(cur, game.target, { isCancelled: () => game.id !== id || game.over })
+        .then(r => r.path).catch(() => null);
+    }
+    return game.hintPaths[cur];
+  }
+
+  // Le lien de la page actuelle qui mène à « next » (directement ou par une redirection)
+  async function findLinkTo(next) {
+    const links = [...$('article').querySelectorAll('a.game-link')];
+    let el = links.find(a => a.dataset.title === next);
+    if (!el) {
+      const d = await api({ action: 'query', prop: 'redirects', titles: next, rdnamespace: 0, rdlimit: 'max' });
+      const aliases = new Set(((d.query.pages[0] || {}).redirects || []).map(r => r.title));
+      el = links.find(a => aliases.has(a.dataset.title));
+    }
+    return el;
+  }
+
+  function whereIs(el) {
+    if (!el) return 'quelque part sur cette page';
+    if (el.closest('.infobox, .infobox_v2, .infobox_v3, table.infobox')) return "dans l'encadré d'informations de l'article";
+    if (el.closest('.navbox, .navbox-container')) return 'dans les boîtes de navigation, tout en bas de la page';
+    if (el.closest('.references, .mw-references-wrap')) return 'dans les notes et références, en bas de la page';
+    if (el.closest('figure, .thumb')) return "dans la légende d'une image";
+    if (el.closest('.hatnote, .bandeau-portail, .homonymie')) return 'dans un bandeau tout en haut de la page';
+    let last = null;
+    for (const h of $('article').querySelectorAll('[data-toc]'))
+      if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) last = h;
+    return last ? `dans la partie « ${escapeHtml(last.textContent.trim())} » (utilise le Sommaire)` : "dans l'introduction, au début de l'article";
+  }
+
+  // « Japon » → « J···· » ; « Mer du Nord » → « M·· d· N··· »
+  const maskTitle = (t) => t[0] + t.slice(1).replace(/[\p{L}\p{N}]/gu, '·');
+
+  function renderHintBox() {
+    const box = $('hint-box');
+    const lvl = game.hintLevel;
+    const next = HINTS[lvl];
+    box.innerHTML =
+      `<div class="hint-head"><b>💡 Indices pour « ${escapeHtml(game.current || '')} »</b><button class="hint-close" id="hint-close" title="Fermer">✕</button></div>` +
+      (game.hintTexts.length ? `<ul>${game.hintTexts.map(t => `<li>${t}</li>`).join('')}</ul>`
+        : '<div class="muted" style="margin-bottom:8px">Chaque indice ajoute des clics de pénalité à ton score. Les indices portent sur la page où tu es.</div>') +
+      (next ? `<button id="hint-next">Indice ${lvl + 1}/3 : ${next.name} (+${next.cost} clic${next.cost > 1 ? 's' : ''})</button>`
+            : '<div class="muted">Plus d\'indice pour cette page. Change de page pour en avoir d\'autres.</div>');
+  }
+
+  async function revealHint() {
+    const btn = $('hint-next');
+    const page = game.current, lvl = game.hintLevel;
+    btn.disabled = true; btn.textContent = '⏳ Je cherche…';
+    const path = await pathFromHere();
+    if (game.over || game.current !== page || game.hintLevel !== lvl) return;   // on a changé de page entre-temps
+    let text;
+    if (!path || path.length < 2) {
+      text = "😕 Je n'ai pas trouvé de chemin depuis cette page. Essaie une autre page (aucune pénalité).";
+      game.hintTexts.push(text);
+      renderHintBox();
+      return;
+    }
+    const dist = path.length - 1, next = path[1];
+    if (lvl === 0) text = dist === 1 ? '🌡️ Tu brûles : la cible est à <b>1 clic</b>, le lien est sur cette page !'
+                                     : `🌡️ La cible est à <b>${dist} clics</b> d'ici.`;
+    else if (lvl === 1) text = `🧭 Un bon lien se trouve ${whereIs(await findLinkTo(next))}.`;
+    else text = `🔤 La page suivante s'appelle « <b>${escapeHtml(maskTitle(next))}</b> » (${next.replace(/\s/g, '').length} caractères).`;
+    if (game.over || game.current !== page) return;
+    game.penalty += HINTS[lvl].cost;
+    game.hints++;
+    game.hintLevel++;
+    game.hintTexts.push(text);
+    updateHud();
+    renderHintBox();
+    mpProgress();
+  }
+
+  $('hint-btn').addEventListener('click', () => {
+    const box = $('hint-box');
+    if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    renderHintBox();
+    box.classList.remove('hidden');
+  });
+  $('hint-box').addEventListener('click', (e) => {
+    if (e.target.id === 'hint-close') $('hint-box').classList.add('hidden');
+    if (e.target.id === 'hint-next' && !game.over) revealHint();
+  });
 
   // ---------------------------------------------------------------- historique des parties
   const HISTORY_KEY = 'wikiclick-history', HISTORY_MAX = 50;
@@ -855,7 +1061,7 @@
     $('history-list').innerHTML = list.map(e =>
       `<li data-id="${e.id}"><span>${e.won ? '✅' : '🏳️'} ${escapeHtml(e.start)} → ${escapeHtml(e.target)}` +
       `<span class="when">${fmtDate(e.date)} · ${e.lang}${e.mode === 'multi' ? ' · à plusieurs' : ''}${e.record ? ' · 🏆 record' : ''}</span></span>` +
-      (e.won ? `<span class="score">${e.clicks} clic${e.clicks > 1 ? 's' : ''} · ${fmtTime(e.time)}</span>`
+      (e.won ? `<span class="score">${e.clicks}${e.penalty ? '+' + e.penalty + ' 💡' : ''} clic${e.clicks > 1 ? 's' : ''} · ${fmtTime(e.time)}</span>`
              : `<span class="fail">abandon · ${fmtTime(e.time)}</span>`) + `</li>`).join('');
   }
 
@@ -866,7 +1072,8 @@
     detailEntry = e;
     $('detail-title').textContent = e.won ? '✅ Réussi' : '🏳️ Abandonné';
     $('detail-sub').textContent = `${e.start} → ${e.target} · ${fmtDate(e.date)}${e.mode === 'multi' ? ' · à plusieurs' : ''}`;
-    $('detail-clicks').textContent = e.clicks;
+    $('detail-clicks').innerHTML = e.clicks + (e.penalty ? `<span class="pen">+${e.penalty}</span>` : '');
+    $('detail-sub').textContent += e.hints ? ` · 💡 ${e.hints} indice${e.hints > 1 ? 's' : ''}` : '';
     $('detail-time').textContent = fmtTime(e.time);
     $('detail-path').innerHTML = e.path
       ? e.path.map(t => `<li>${escapeHtml(t)}</li>`).join('')
@@ -895,14 +1102,24 @@
     $(id).addEventListener('input', (e) => {
       clearTimeout(suggestTimer);
       suggestTimer = setTimeout(() => suggest(e.target.value, $($(id).getAttribute('list'))), 200);
+      describeField(id);
     });
   }
 
-  $('lang').addEventListener('change', (e) => { lang = e.target.value; });
+  $('lang').addEventListener('change', (e) => { lang = e.target.value; describeField('start-input'); describeField('target-input'); });
+  // Difficulté mémorisée d'une visite à l'autre
+  document.querySelectorAll('.diff-select').forEach(sel => {
+    sel.value = localStorage.getItem('wikiclick-diff') || 'facile';
+    sel.addEventListener('change', () => {
+      localStorage.setItem('wikiclick-diff', sel.value);
+      document.querySelectorAll('.diff-select').forEach(o => { o.value = sel.value; });
+    });
+  });
 
   document.querySelectorAll('[data-random]').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
-    try { $(btn.dataset.random).value = (await randomTitles(1))[0] || ''; }
+    const id = btn.dataset.random;
+    try { $(id).value = (await randomTitles(1, $(mp.code ? 'mp-diff' : 'diff').value))[0] || ''; describeField(id); }
     catch (e) { $(mp.code ? 'lobby-error' : 'home-error').textContent = e.message; }
     btn.disabled = false;
   }));
@@ -911,8 +1128,9 @@
     const btn = $('random-both');
     btn.disabled = true; $('home-error').textContent = '';
     try {
-      const [a, b] = await randomTitles(2);
+      const [a, b] = await randomTitles(2, $('diff').value);
       $('start-input').value = a; $('target-input').value = b;
+      describeField('start-input'); describeField('target-input');
     } catch (e) { $('home-error').textContent = e.message; }
     btn.disabled = false;
   });
@@ -999,7 +1217,8 @@
     if (!mp.inGame) return;
     mpFetch('/api/progress', {
       code: mp.code, playerId: mp.playerId, round: mp.playedRound,
-      clicks: game.clicks, current: game.current, path: game.path, ...extra
+      clicks: game.clicks, penalty: game.penalty || 0, hints: game.hints || 0,
+      current: game.current, path: game.path, ...extra
     }).then(applyRoom).catch(() => {});
   }
 
@@ -1078,7 +1297,7 @@
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   function rankPlayers(r) {
-    const k = (p) => !p.inRound ? [4, 0, 0] : p.finished ? [0, p.clicks, p.finishTime] : p.gaveUp ? [2, 0, 0] : [1, -p.clicks, 0];
+    const k = (p) => !p.inRound ? [4, 0, 0] : p.finished ? [0, p.clicks + (p.penalty || 0), p.finishTime] : p.gaveUp ? [2, 0, 0] : [1, -p.clicks, 0];
     return [...r.players].sort((a, b) => {
       const ka = k(a), kb = k(b);
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
@@ -1093,9 +1312,9 @@
       let st = '', ok = false, prefix = '';
       if (lobbyView) st = p.wins ? `🏆 ${p.wins}` : '';
       else if (!p.inRound) st = 'spectateur';
-      else if (p.finished) { prefix = medal(rank++) + ' '; ok = true; st = `${plural(p.clicks, 'clic')} · ${fmtTime(p.finishTime)}`; }
+      else if (p.finished) { prefix = medal(rank++) + ' '; ok = true; st = `${plural(p.clicks, 'clic')}${p.penalty ? ` +${p.penalty} 💡` : ''} · ${fmtTime(p.finishTime)}`; }
       else if (p.gaveUp) st = '🏳️ abandon';
-      else st = r.status === 'playing' ? `🏃 ${plural(p.clicks, 'clic')}…` : `pas arrivé (${plural(p.clicks, 'clic')})`;
+      else st = r.status === 'playing' ? `🏃 ${plural(p.clicks, 'clic')}${p.hints ? ` · 💡${p.hints}` : ''}…` : `pas arrivé (${plural(p.clicks, 'clic')})`;
       const path = paths && p.path && p.path.length > 1 ? `<div class="p-path">${p.path.map(escapeHtml).join(' → ')}</div>` : '';
       return `<li class="${p.id === r.you ? 'me' : ''} ${p.online ? '' : 'off'}">` +
         `<span>${prefix}${escapeHtml(p.name)}${p.host ? ' 👑' : ''}${p.id === r.you ? ' <small>(toi)</small>' : ''}${p.online ? '' : ' <small>hors ligne</small>'}</span>` +
@@ -1160,7 +1379,11 @@
     const btn = $('mp-random-both');
     btn.disabled = true; $('lobby-error').textContent = '';
     lang = $('mp-lang').value;
-    try { const [a, b] = await randomTitles(2); $('mp-start').value = a; $('mp-target').value = b; }
+    try {
+      const [a, b] = await randomTitles(2, $('mp-diff').value);
+      $('mp-start').value = a; $('mp-target').value = b;
+      describeField('mp-start'); describeField('mp-target');
+    }
     catch (e) { $('lobby-error').textContent = e.message; }
     btn.disabled = false;
   });
