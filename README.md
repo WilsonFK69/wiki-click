@@ -13,6 +13,16 @@ python3 server.py
 Puis ouvrir l'adresse affichée (`http://localhost:8080`). Les joueurs connectés au même Wi-Fi
 utilisent la seconde adresse affichée. Aucune installation n'est nécessaire : seulement Python 3.
 
+### Raccourci sur le bureau (Mac)
+
+```bash
+bash outils/creer-raccourci-mac.sh
+```
+
+Crée « Wiki Click.app » sur le Bureau : un double-clic lance le serveur (s'il ne tourne pas déjà)
+et ouvre le jeu dans le navigateur. À relancer si le dossier du jeu change de place.
+L'icône est dessinée par `outils/icone.swift`.
+
 ## Mettre le jeu en ligne (gratuit, avec Render)
 
 1. **Mettre le code sur GitHub**
